@@ -40,10 +40,33 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:ce
 .msg{font-size:15px;font-weight:600;margin-top:4px;min-height:20px}
 .invite{height:40px;font-size:14px;padding:0 16px;margin-top:8px;background:#1f8f4e}
 </style>
+<style>
+.hidden{display:none!important}
+#lobby{min-height:100vh;min-height:100dvh;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 20px);max-width:640px;margin:0 auto}
+.lh{text-align:center}.lh h1{margin:0;font-size:30px;line-height:1.1}
+.lh .sync{margin-top:6px}
+.lbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px 0 8px}
+#lobby h2{font-size:15px;color:var(--mut);font-weight:600;margin:18px 0 8px}
+.room{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:14px 16px;border-radius:18px;background:rgba(0,0,0,.22);color:var(--txt);text-decoration:none;margin-bottom:8px;border:1px solid var(--line)}
+.room:active{transform:scale(.99)}
+.rn{font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ri{grid-column:1;font-size:13px;color:var(--mut)}
+.go{grid-column:2;grid-row:1/span 3;background:var(--gold);color:#1d1606;font-weight:700;padding:10px 14px;border-radius:12px;font-size:15px}
+.empty{text-align:center;color:var(--mut);padding:30px 10px;font-size:15px;line-height:1.5;border:1px dashed var(--line);border-radius:18px}
+.empty a{color:var(--gold)}
+</style>
+<div id="lobby" class="hidden">
+ <div class="lh"><h1>Fichas da mesa</h1><div class="sync" id="lsync"><i></i><span>Conectando…</span></div></div>
+ <div class="lbtns"><button class="ok" data-act="gocreate">+ Criar mesa</button><button data-act="gocode">Entrar com código</button></div>
+ <h2>Mesas abertas</h2>
+ <div id="rooms"><div class="empty">Procurando mesas…</div></div>
+ <div class="note">Mesas sem movimento há mais de 15 minutos somem da lista. 🔒 = mesa com senha.</div>
+</div>
+
 <div id="app">
 <header>
  <button class="cbtn" data-act="undo" aria-label="Desfazer">↶</button>
- <div class="hd"><b>Fichas da mesa</b><div class="sync" id="sync"><i></i><span>Conectando…</span></div></div>
+ <div class="hd"><b id="ttl">Fichas da mesa</b><div class="sync" id="sync"><i></i><span>Conectando…</span></div></div>
  <button class="cbtn" data-act="menu" aria-label="Menu">☰</button>
 </header>
 <div class="board">
@@ -142,7 +165,35 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:ce
  <h3>Histórico</h3>
  <div class="log" id="log"></div>
  <button class="danger full" data-act="newgame" id="ngb">Novo jogo (zerar tudo)</button>
- <button class="full" data-act="close">Fechar</button>
+ <h3>Mesas</h3>
+ <div class="g2"><button class="full" data-act="golobby">Ver mesas abertas</button><button class="full" data-act="gocreate">Criar nova mesa</button></div>
+ <button class="full" data-act="closeroom" id="crb">Fechar esta mesa (tirar da lista)</button>
+ <button class="full" data-act="close">Fechar menu</button>
+</div></div>
+
+<div id="create" class="modal hidden"><div class="sheet">
+ <h2>Criar mesa</h2>
+ <label>Nome da mesa<input id="c_title" maxlength="30" placeholder="Ex.: Poker do sítio"></label>
+ <div class="g2"><label>Jogadores<select id="c_n"></select></label><label>Senha (opcional)<input id="c_pw" maxlength="20" placeholder="Vazio = aberta" autocomplete="off"></label></div>
+ <div class="g3"><label>Buy-in (R$)<input id="c_bi" inputmode="decimal" value="15,00"></label><label>Small blind<input id="c_sb" inputmode="decimal" value="0,50"></label><label>Big blind<input id="c_bb" inputmode="decimal" value="1,00"></label></div>
+ <button class="ok full" data-act="docreate">Criar e entrar</button>
+ <div class="note">Os nomes dos jogadores você ajusta depois no ☰ da mesa. A senha só barra a entrada pelo app; não use uma senha importante.</div>
+ <button class="full" data-act="closesheet" data-v="create">Cancelar</button>
+</div></div>
+
+<div id="code" class="modal hidden"><div class="sheet">
+ <h2>Entrar com código</h2>
+ <label>Código da mesa<input id="codein" maxlength="40" placeholder="mesa-abc123" autocomplete="off" autocapitalize="none"></label>
+ <button class="ok full" data-act="docode">Entrar</button>
+ <button class="full" data-act="closesheet" data-v="code">Cancelar</button>
+</div></div>
+
+<div id="pw" class="modal hidden"><div class="sheet">
+ <h2>🔒 Mesa com senha</h2>
+ <label>Senha<input id="pwin" maxlength="20" autocomplete="off" autocapitalize="none"></label>
+ <div class="note" id="pwmsg"></div>
+ <button class="ok full" data-act="pwok">Entrar</button>
+ <button class="full" data-act="golobby">Voltar para as mesas</button>
 </div></div>
 
 <script>
@@ -169,9 +220,10 @@ const has=i=>S.p[i].stack>0;
 function nextIdx(i,f){const n=N();for(let k=1;k<=n;k++){const j=(i+k)%n;if(f(j))return j}return -1}
 
 /* ---------- salvar / sincronizar ---------- */
-let ROOM=(location.hash||'').replace('#','').replace(/[^a-z0-9-]/gi,'');
-const CREATED=!ROOM;
-if(!ROOM){ROOM='mesa-'+Math.random().toString(36).slice(2,8);history.replaceState(null,'','#'+ROOM)}
+const RAW=decodeURIComponent((location.hash||'').replace('#',''));
+const ROUTE=(RAW===''||RAW==='mesas')?'lobby':RAW==='criar'?'criar':'mesa';
+const ROOM=ROUTE==='mesa'?RAW.replace(/[^a-z0-9-]/gi,'').slice(0,40):'';
+const LOBBY='fichasdamesa/v1/lobby/';
 const TOPIC='fichasdamesa/v1/'+ROOM+'/estado';
 const LK=LKEY+':'+ROOM,SK=SEATKEY+':'+ROOM;
 try{const v=localStorage.getItem(SK);mySeat=v!==null?+v:-1}catch(e){mySeat=-1}
@@ -180,7 +232,7 @@ let stamp=0;
 function saveLocal(){try{localStorage.setItem(LK,JSON.stringify({S,hist:hist.slice(-20),rev,stamp}))}catch(e){}}
 function loadLocal(){try{const x=JSON.parse(localStorage.getItem(LK)||'null');if(x&&x.S){S=x.S;hist=x.hist||[];rev=x.rev||0;stamp=x.stamp||0;return}}catch(e){}S=fresh()}
 function push(){hist.push(JSON.stringify(S));if(hist.length>20)hist.shift()}
-function commit(){rev++;stamp=Date.now();saveLocal();render();sendState()}
+function commit(){rev++;stamp=Date.now();saveLocal();render();sendState();announce()}
 const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
 const CL=[];
 function sendState(){
@@ -195,22 +247,90 @@ function applyRemote(d){
  if(UI.sizer&&(!S.h||S.h.toAct!==UI.sizer.p))UI.sizer=null;
  if(S.h&&S.h.street!==4)UI.sel=[];
  if(mySeat>=N())mySeat=-1;
- saveLocal();render();
+ saveLocal();render();announce();
 }
-function setSync(cls,txt){const el=$('sync');el.className='sync '+cls;el.lastElementChild.textContent=txt}
-function updSync(){const n=CL.filter(c=>c.connected).length;if(n){NET.mode='live';setSync('live','Ao vivo · '+ROOM)}else if(NET.got||NET.tried){setSync('off','Reconectando…')}}
+function setSync(cls,txt){for(const id of ['sync','lsync']){const el=$(id);el.className='sync '+cls;el.lastElementChild.textContent=txt}}
+function updSync(){const n=CL.filter(c=>c.connected).length;if(n){NET.mode='live';setSync('live',ROOM?'Ao vivo · '+ROOM:'Ao vivo')}else if(NET.got||NET.tried){setSync('off','Reconectando…')}}
 function connect(){
  if(typeof mqtt==='undefined'){NET.mode='local';setSync('off','Offline — só neste celular');render();return}
  setSync('','Conectando…');
  BROKERS.forEach(url=>{
   let c;try{c=mqtt.connect(url,{clientId:'fm_'+ME+'_'+CL.length,clean:true,reconnectPeriod:2000,connectTimeout:8000,keepalive:30})}catch(e){return}
   CL.push(c);
-  c.on('connect',()=>{c.subscribe(TOPIC,{qos:1});const was=NET.mode;NET.mode='live';updSync();if(was!=='live')render();if(rev>0)sendState()});
-  c.on('message',(t,buf)=>{let d;try{d=JSON.parse(buf.toString())}catch(e){return}NET.got=true;applyRemote(d)});
+  c.on('connect',()=>{
+   c.subscribe(ROUTE==='mesa'?TOPIC:LOBBY+'+',{qos:1});
+   const was=NET.mode;NET.mode='live';updSync();if(was!=='live')render();
+   if(ROUTE==='mesa')setTimeout(()=>{if(rev>0)sendState();announce(true)},1500);
+  });
+  c.on('message',(t,buf)=>{
+   if(t.startsWith(LOBBY)){lobbyMsg(t,buf);return}
+   let d;try{d=JSON.parse(buf.toString())}catch(e){return}NET.got=true;applyRemote(d)});
   c.on('close',updSync);c.on('offline',updSync);c.on('error',()=>{});
  });
  setTimeout(()=>{NET.tried=true;if(NET.mode!=='live'){NET.mode='local';setSync('off','Offline — só neste celular');render()}},12000);
- setTimeout(()=>{if(NET.mode==='live'&&!NET.got&&rev===0&&CREATED)commit();if(mySeat<0&&NET.mode==='live')openSeat()},3000);
+ if(ROUTE==='mesa'){
+  setTimeout(()=>{if(mySeat<0&&NET.mode==='live'&&ready()&&gateOK())openSeat()},3000);
+  setTimeout(()=>{if(NET.mode==='live'&&!ready()){NET.missing=true;render()}},9000);
+  setInterval(()=>announce(true),60000);
+ }else setInterval(renderLobby,30000);
+}
+const ready=()=>NET.got||rev>0||NET.mode==='local';
+let lastAnn=0;
+function announce(force){
+ if(ROUTE!=='mesa'||!S||!ready()||NET.mode!=='live')return;
+ if(!force&&Date.now()-lastAnn<15000)return;lastAnn=Date.now();
+ const t=LOBBY+ROOM;
+ const m=S.cfg.closed?'':JSON.stringify({id:ROOM,name:S.cfg.title||'Mesa',n:N(),buyin:S.cfg.buyin,sb:S.cfg.sb,bb:S.cfg.bb,lock:!!S.cfg.pw,hand:S.hand,alive:ALL().filter(has).length,at:Date.now()});
+ CL.forEach(c=>{try{if(c.connected)c.publish(t,m,{qos:1,retain:true})}catch(e){}});
+}
+/* ---------- lobby ---------- */
+const ROOMS={};
+const num=v=>{const n=Number(v);return isFinite(n)?Math.round(n):0};
+function ago(t){const m=Math.max(0,Math.round((Date.now()-t)/60000));return m<1?'agora':m+' min'}
+function lobbyMsg(t,buf){
+ const id=t.slice(LOBBY.length);if(!/^[a-z0-9-]{1,40}$/i.test(id))return;
+ const str=buf.toString();if(!str){delete ROOMS[id];renderLobby();return}
+ let d;try{d=JSON.parse(str)}catch(e){return}
+ if(!d||d.id!==id)return;
+ if(!ROOMS[id]||num(ROOMS[id].at)<num(d.at))ROOMS[id]=d;
+ renderLobby();
+}
+function renderLobby(){
+ if(ROUTE==='mesa')return;
+ const now=Date.now(),list=Object.values(ROOMS).filter(r=>now-num(r.at)<15*60000).sort((a,b)=>num(b.at)-num(a.at));
+ if(!list.length){$('rooms').innerHTML=`<div class="empty">${NET.mode==='live'?'Nenhuma mesa aberta agora.<br>Crie uma e chame a galera.':'Procurando mesas…'}</div>`;return}
+ $('rooms').innerHTML=list.map(r=>`<a class="room" href="#${esc(r.id)}"><div class="rn">${r.lock?'🔒 ':''}${esc(String(r.name||'Mesa'))}</div><span class="go">Entrar ›</span><div class="ri">${num(r.n)} lugares · ${num(r.alive)} com fichas · buy-in ${fmt(num(r.buyin))}</div><div class="ri">Blinds ${sh(num(r.sb))} / ${sh(num(r.bb))} · mão #${num(r.hand)} · ativa ${ago(num(r.at))}</div></a>`).join('');
+}
+async function hashPw(id,pw){
+ const txt='fm:'+id+':'+pw;
+ try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+ catch(e){let h=5381;for(const ch of txt)h=((h*33)^ch.charCodeAt(0))>>>0;return 'd'+h.toString(16)}
+}
+function gateOK(){if(!S||!S.cfg.pw)return true;try{return localStorage.getItem('fm_pw:'+ROOM)===S.cfg.pw}catch(e){return false}}
+function openCreate(){
+ $('c_n').innerHTML=[2,3,4,5,6,7,8,9].map(k=>`<option ${k===6?'selected':''}>${k}</option>`).join('');
+ $('menu').classList.add('hidden');$('create').classList.remove('hidden');
+}
+async function createRoom(){
+ const id='mesa-'+Math.random().toString(36).slice(2,8);
+ const n=+$('c_n').value||6,bi=parse($('c_bi').value)||1500,sb=parse($('c_sb').value)||50,bb=Math.max(parse($('c_bb').value)||100,sb);
+ const cfg={title:($('c_title').value.trim()||'Mesa de poker').slice(0,30),names:NAMES.slice(),n,buyin:bi,sb,bb,pw:''};
+ const pw=$('c_pw').value;
+ if(pw){cfg.pw=await hashPw(id,pw);try{localStorage.setItem('fm_pw:'+id,cfg.pw)}catch(e){}}
+ const st=fresh(cfg);st.log.unshift({n:0,msg:`Mesa “${cfg.title}” criada`});
+ try{localStorage.setItem(LKEY+':'+id,JSON.stringify({S:st,hist:[],rev:1,stamp:Date.now()}))}catch(e){}
+ location.hash=id;
+}
+function openPw(){if($('pw').classList.contains('hidden')){$('pwin').value='';$('pwmsg').textContent='';$('pw').classList.remove('hidden')}}
+async function checkPw(){
+ const h=await hashPw(ROOM,$('pwin').value);
+ if(h===S.cfg.pw){try{localStorage.setItem('fm_pw:'+ROOM,h)}catch(e){}$('pw').classList.add('hidden');render();if(mySeat<0)openSeat()}
+ else $('pwmsg').textContent='Senha errada, tenta de novo.';
+}
+function goCode(){const v=$('codein').value.trim().toLowerCase().replace(/^.*#/,'').replace(/[^a-z0-9-]/g,'');if(v)location.hash=v}
+function closeRoom(b){
+ if(Date.now()-UI.arm>3000){UI.arm=Date.now();b.textContent='Toque de novo para fechar';return}
+ push();S.cfg.closed=true;commit();announce(true);$('menu').classList.add('hidden');
 }
 async function invite(){
  const url=location.href.split('#')[0]+'#'+ROOM,text='Bora jogar? Abre aqui e escolhe teu nome na mesa de fichas: '+url;
@@ -355,7 +475,10 @@ function dockHTML(){
  return me+`<div class="wait">Vez de ${esc(nm(i))}…</div>`;
 }
 function render(){
- if(!S)return;
+ if(!S||ROUTE!=='mesa')return;
+ $('ttl').textContent=S.cfg.title||'Fichas da mesa';
+ if(!ready()){$('list').innerHTML=`<div class="empty">${NET.missing?'Mesa não encontrada ou ainda vazia.<br><a href="#">Ver mesas abertas</a>':'Carregando mesa…'}</div>`;$('dock').innerHTML='';$('msg').textContent='';return}
+ if(!gateOK()){$('list').innerHTML='<div class="empty">🔒 Esta mesa tem senha.</div>';$('dock').innerHTML='';$('msg').textContent='';openPw();return}
  const h=S.h,live=h&&h.street<5;
  $('streets').innerHTML=STREETS.map((s,k)=>`<span class="${h&&h.street===k?'on':''}">${s}</span>`).join('');
  $('pot').textContent=fmt(!live?0:h.street===4?sum(h.pots.slice(h.pi).map(p=>p.amt)):sum(h.com));
@@ -382,7 +505,7 @@ function openSeat(){
  $('seatlist').innerHTML=ALL().map(i=>`<button class="${mySeat===i?'ok':''}" data-act="seatpick" data-p="${i}">${esc(nm(i))}</button>`).join('')+'<button data-act="seatpick" data-p="-1">Só assistir</button>';
  $('seat').classList.remove('hidden');
 }
-function pickSeat(i){mySeat=i;try{localStorage.setItem(SK,String(i))}catch(e){}$('seat').classList.add('hidden');$('menu').classList.add('hidden');UI.sizer=null;render()}
+function pickSeat(i){if(!gateOK())return;mySeat=i;try{localStorage.setItem(SK,String(i))}catch(e){}$('seat').classList.add('hidden');$('menu').classList.add('hidden');UI.sizer=null;render()}
 const parse=s=>{const n=parseFloat(String(s).replace(',','.'));return isFinite(n)?Math.max(UNIT,Math.round(n*100/UNIT)*UNIT):null};
 function drawNames(n){
  const cur=[...$('names').querySelectorAll('input')].map(x=>x.value);
@@ -407,7 +530,7 @@ function fillMenu(){
  $('score').innerHTML=s;
  $('rebuys').innerHTML=ALL().map(i=>`<button data-act="rebuy" data-p="${i}">${esc(nm(i))}<small>+${fmt(S.cfg.buyin)}</small></button>`).join('');
  $('log').innerHTML=S.log.length?S.log.map(l=>`<div>#${l.n} · ${esc(l.msg)}</div>`).join(''):'<div class="note">Nenhuma mão ainda.</div>';
- $('ngb').textContent='Novo jogo (zerar tudo)';UI.arm=0;
+ $('ngb').textContent='Novo jogo (zerar tudo)';$('crb').textContent=S.cfg.closed?'Mesa fechada (fora da lista)':'Fechar esta mesa (tirar da lista)';UI.arm=0;
 }
 function saveCfg(){
  const n=+$('np').value;
@@ -443,6 +566,14 @@ document.addEventListener('click',e=>{
   case 'close':$('menu').classList.add('hidden');break;
   case 'pickseat':openSeat();break;
   case 'invite':invite();break;
+  case 'gocreate':openCreate();break;
+  case 'docreate':createRoom();break;
+  case 'gocode':$('code').classList.remove('hidden');break;
+  case 'docode':goCode();break;
+  case 'golobby':location.hash='mesas';break;
+  case 'closeroom':closeRoom(b);break;
+  case 'pwok':checkPw();break;
+  case 'closesheet':$(v).classList.add('hidden');break;
   case 'seatpick':pickSeat(p);break;
   case 'savecfg':saveCfg();break;
   case 'rebuy':rebuy(p);break;
@@ -458,7 +589,9 @@ let lock=null;
 function keepAwake(){try{if(!lock&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{lock=l;l.addEventListener('release',()=>lock=null)}).catch(()=>{})}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
 
-loadLocal();render();connect();
+if(ROUTE==='mesa'){loadLocal();render()}
+else{S=fresh();$('app').classList.add('hidden');$('lobby').classList.remove('hidden');renderLobby();if(ROUTE==='criar')openCreate()}
+connect();
 }
 </script>
 </body>
