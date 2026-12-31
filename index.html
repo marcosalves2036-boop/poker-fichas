@@ -188,8 +188,7 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:ce
 <div id="create" class="modal hidden"><div class="sheet">
  <h2>Criar mesa</h2>
  <h3>Tipo de jogo</h3>
- <div class="vals tipo"><button class="on" data-act="tipo" data-v="ficticio"><b>🎲 Fictício</b><br>fichas de brincadeira, acerto entre vocês</button><button data-act="tipo" data-v="real" disabled><b>💰 Cash game</b><br>dinheiro real pelo app · em breve</button></div>
- <div class="note">O cash game com Pix automático entra quando a conta Asaas estiver configurada.</div>
+ <div class="vals tipo"><button class="on" data-act="tipo" data-v="ficticio"><b>🎲 Fictício</b><br>fichas de brincadeira, acerto entre vocês</button><button data-act="tipo" data-v="real"><b>💰 Cash game</b><br>dinheiro real pelo app</button></div>
  <div class="g2" style="margin-top:12px"><label>Nome da mesa<input id="c_title" maxlength="30" placeholder="Poker do sítio"></label><label>Seu nome<input id="c_me" maxlength="14" placeholder="Marcos"></label></div>
  <div class="g2"><label>Máx. de jogadores<select id="c_max"></select></label><label>Senha (opcional)<input id="c_pw" maxlength="30" placeholder="Vazio = aberta" autocomplete="off" autocapitalize="none"></label></div>
  <div class="g3"><label>Buy-in (R$)<input id="c_bi" inputmode="decimal" value="15,00"></label><label>Small blind<input id="c_sb" inputmode="decimal" value="0,50"></label><label>Big blind<input id="c_bb" inputmode="decimal" value="1,00"></label></div>
@@ -614,6 +613,7 @@ function openCreate(){
  $('menu').classList.add('hidden');$('create').classList.remove('hidden');
 }
 async function createRoom(){
+ if((UI.tipo||'ficticio')==='real'){showAlert('raise','🚧 Cash game em desenvolvimento','Ainda não dá pra criar mesa com dinheiro real.<br>Por enquanto, escolha <b>🎲 Fictício</b>.',4500);return}
  if(!sb){$('cmsg').textContent='Sem conexão com o servidor.';return}
  const meName=$('c_me').value.trim().slice(0,14);
  if(!meName){$('cmsg').textContent='Coloque o seu nome.';return}
