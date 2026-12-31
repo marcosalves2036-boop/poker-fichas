@@ -23,7 +23,7 @@ export function Rich({ text }: { text: string }) {
 }
 
 export const initials = (t: string) => String(t).trim().split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase() || '?';
-export const hue = (t: string) => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+export const hue = (t: string) => { let h = 7; for (const c of String(t).toLowerCase()) h = (h * 131 + c.charCodeAt(0)) % 9973; return Math.round((h * 137.508) % 360); };
 export const parseMoney = (s: string) => { const n = parseFloat(String(s).replace(',', '.')); return isFinite(n) && n > 0 ? Math.max(50, Math.round((n * 100) / 50) * 50) : null; };
 export const ago = (iso: string) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)); return m < 1 ? 'agora' : `há ${m} min`; };
 export type Node = ReactNode;
