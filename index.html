@@ -271,9 +271,7 @@ async function mutate(fn,opts={}){
 }
 
 /* ---------- avisos ---------- */
-let shownId=null,shownWin=null,shownTurn=null,actx=null;
-const soundOn=()=>LS.get('fm_som')!=='0';
-function beep(f,d){if(!soundOn())return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(.0001,actx.currentTime);g.gain.exponentialRampToValueAtTime(.25,actx.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+d);o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+d+.02)}catch(e){}}
+let shownId=null,shownWin=null,shownTurn=null;
 function showAlert(cls,t1,t2,ms){const el=$('alert');el.className=cls;$('a1').innerHTML=t1;$('a2').innerHTML=t2||'';clearTimeout(showAlert.t);showAlert.t=setTimeout(()=>el.classList.add('hidden'),ms||4000)}
 function seen(){shownId=S&&S.last?S.last.id:null;shownWin=S&&S.lastWin?S.lastWin.id:null;shownTurn=turnKey()}
 const turnKey=()=>S&&S.h&&S.h.street<4&&S.h.toAct===me()&&me()>=0?S.hand+':'+S.h.street+':'+(S.last?S.last.id:''):null;
@@ -281,16 +279,16 @@ function announce(fromMe){
  if(!S)return;
  const m=me(),L=S.last,W=S.lastWin,tk=turnKey();
  let out=null;
- if(W&&W.id!==shownWin){shownWin=W.id;out=['win','🏆 '+esc(W.msg),'Fim da mão'];beep(880,.35)}
+ if(W&&W.id!==shownWin){shownWin=W.id;out=['win','🏆 '+esc(W.msg),'Fim da mão']}
  else if(L&&L.id!==shownId){
   shownId=L.id;
   const who=esc(nm(L.who)),STN=['Pré-flop','Flop','Turn','River'];
   if(L.kind==='deal'){if(!fromMe)out=['',`🃏 Mão #${num(L.hand)} começou`,`SB ${esc(nm(L.sb))} · BB ${esc(nm(L.bb))}`]}
   else if(L.who!==m){
    const pot=`Pote: ${fmt(num(L.pot))}`+(L.newStreet?` · vem o <b>${STN[L.street]}</b>`:'');
-   if(L.allin){out=['allin',`🔥 ${who} foi ALL-IN`,`Total na rodada: ${fmt(num(L.to))} · ${pot}`];beep(330,.4)}
-   else if(L.kind==='raise'){out=['raise',`⬆️ ${who} aumentou para ${fmt(num(L.to))}`,`(+${fmt(num(L.amt))}) · ${pot}`];beep(660,.25)}
-   else if(L.kind==='bet'){out=['raise',`💰 ${who} apostou ${fmt(num(L.to))}`,pot];beep(600,.25)}
+   if(L.allin){out=['allin',`🔥 ${who} foi ALL-IN`,`Total na rodada: ${fmt(num(L.to))} · ${pot}`]}
+   else if(L.kind==='raise'){out=['raise',`⬆️ ${who} aumentou para ${fmt(num(L.to))}`,`(+${fmt(num(L.amt))}) · ${pot}`]}
+   else if(L.kind==='bet'){out=['raise',`💰 ${who} apostou ${fmt(num(L.to))}`,pot]}
    else if(L.kind==='call')out=['',`${who} pagou ${fmt(num(L.amt))}`,pot];
    else if(L.kind==='check')out=['',`${who} passou`,pot];
    else if(L.kind==='fold')out=['fold',`${who} desistiu`,pot];
@@ -302,7 +300,6 @@ function announce(fromMe){
   const line=call>0?`Para continuar: pagar ${fmt(call)}`:'Você pode passar ou apostar';
   if(out){out[0]=out[0]||'you';out[2]=(out[2]?out[2]+'<br>':'')+`<span class="you2">É SUA VEZ · ${line}</span>`}
   else out=['you','👉 É SUA VEZ',line];
-  setTimeout(()=>beep(990,.18),out[0]==='you'?0:300);
  }else if(!tk)shownTurn=null;
  if(out)showAlert(out[0],out[1],out[2],out[0]==='you'||String(out[2]).includes('SUA VEZ')?5000:3500);
 }
@@ -513,7 +510,6 @@ function fillMenu(){
   x+=`<div class="g2"><button class="full" data-act="rebuy" data-p="${m}">Recompra<small>+${fmt(S.cfg.buyin)}</small></button>`+
    (S.p[m].away?'<button class="full ok" data-act="comeback">Voltar pra mesa</button>':`<button class="full" data-act="leave" ${btw?'':'disabled'}>Sair da mesa</button>`)+'</div>';
   x+='<button class="full" data-act="unseat">Não sou eu (trocar de jogador)</button>';
-  x+=`<button class="full" data-act="som">${soundOn()?'🔔 Som dos avisos: ligado':'🔕 Som dos avisos: desligado'}</button>`;
  }else x+='<button class="full ok" data-act="openjoin">Sentar na mesa</button>';
  const mid=!btw;
  x+='<h3>Placar e acerto</h3><div class="score">'+(N()?ALL().map(i=>{const v=S.p[i].stack-S.p[i].inv;return `<div><b>${esc(nm(i))}</b> — fichas ${fmt(S.p[i].stack)} · pôs ${fmt(S.p[i].inv)} · <span class="${v>0?'pos':v<0?'neg':''}">${sfmt(v)}</span></div>`}).join(''):'<div class="note">Ninguém sentou ainda.</div>');
@@ -620,7 +616,6 @@ document.addEventListener('click',e=>{
   case 'close':$('menu').classList.add('hidden');break;
   case 'invite':invite();break;
   case 'hidealert':$('alert').classList.add('hidden');break;
-  case 'som':LS.set('fm_som',soundOn()?'0':'1');if(soundOn())beep(880,.15);fillMenu();break;
   case 'openjoin':$('menu').classList.add('hidden');openJoin();break;
   case 'dojoin':doJoin();break;
   case 'reclaim':reclaim(p);break;
@@ -649,7 +644,6 @@ document.addEventListener('click',e=>{
 });
 for(const id of ['menu','code','create'])$(id).addEventListener('click',e=>{if(e.target.id===id)$(id).classList.add('hidden')});
 document.addEventListener('gesturestart',e=>e.preventDefault());
-document.addEventListener('touchend',()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}},{passive:true});
 let lock=null;
 function keepAwake(){try{if(!lock&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{lock=l;l.addEventListener('release',()=>lock=null)}).catch(()=>{})}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
