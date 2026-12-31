@@ -97,7 +97,7 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:ce
 </style>
 <div id="app" class="hidden">
 <header>
- <button class="cbtn" data-act="undo" aria-label="Desfazer">↶</button>
+ <button class="cbtn" id="undob" data-act="undo" aria-label="Desfazer (só o dono)">↶</button>
  <div class="hd"><b id="ttl">Fichas da mesa</b><div class="sync" id="sync"><i></i><span>Conectando…</span></div></div>
  <div class="hbtns"><button class="cbtn" data-act="menu" aria-label="Menu do jogo">☰</button><button class="cbtn" data-act="prefs" aria-label="Configurações do jogador">⚙️</button></div>
 </header>
@@ -556,6 +556,7 @@ function render(){
  if(ROUTE!=='mesa')return;
  if(!LOADED||!S){$('list').innerHTML=`<div class="empty">${MISSING?'Mesa não encontrada.<br><a href="#mesas">Ver mesas abertas</a>':'Carregando mesa…'}</div>`;$('dock').innerHTML='';return}
  $('ttl').textContent='🧪 '+(S.cfg.title||'Mesa');
+ $('undob').style.visibility=isOwner()?'visible':'hidden';
  if(!OPEN)$('ttl').textContent+=' (fechada)';
  $('sub').textContent=`Mão #${S.hand} · Blinds ${sh(SBv())} / ${sh(BBv())} · ${S.p.filter(x=>!x.away).length}/${S.cfg.max} na mesa`;
  tickLvl();
@@ -783,7 +784,7 @@ document.addEventListener('click',e=>{
   case 'szok':if(UI.sizer){const to=UI.sizer.to;mutate(()=>act(m,'raise',to))}break;
   case 'sel':UI.sel=UI.sel.includes(p)?UI.sel.filter(x=>x!==p):[...UI.sel,p];render();break;
   case 'award':{const sel=UI.sel.slice();UI.sel=[];mutate(()=>awardPot(sel));break}
-  case 'undo':if(S&&S.undo.length)mutate(()=>{const u=S.undo.pop();const o=JSON.parse(u);const cfg=S.cfg,undo=S.undo;S=Object.assign(o,{cfg,undo,last:null,lastWin:null})},{undo:false});break;
+  case 'undo':if(!isOwner()){toast('Só o dono da mesa pode desfazer');break}if(S&&S.undo.length)mutate(()=>{const u=S.undo.pop();const o=JSON.parse(u);const cfg=S.cfg,undo=S.undo;S=Object.assign(o,{cfg,undo,last:null,lastWin:null})},{undo:false});break;
   case 'menu':if(S){fillMenu();$('menu').classList.remove('hidden')}break;
   case 'close':$('menu').classList.add('hidden');break;
   case 'invite':invite();break;
