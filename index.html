@@ -188,7 +188,7 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:ce
  <div class="g2"><label>Máx. de jogadores<select id="c_max"></select></label><label>Senha (opcional)<input id="c_pw" maxlength="30" placeholder="Vazio = aberta" autocomplete="off" autocapitalize="none"></label></div>
  <div class="g3"><label>Buy-in (R$)<input id="c_bi" inputmode="decimal" value="15,00"></label><label>Small blind<input id="c_sb" inputmode="decimal" value="0,50"></label><label>Big blind<input id="c_bb" inputmode="decimal" value="1,00"></label></div>
  <button class="ok full" data-act="docreate" id="cbtn">Criar e entrar</button>
- <div class="note" id="cmsg">Só o celular que criar a mesa consegue mudar as configurações dela.</div>
+ <div class="note" id="cmsg">O buy-in só pode ser escolhido agora: depois de criada a mesa ele não muda, e toda recompra tem o mesmo valor. Só o celular que criar a mesa consegue mudar as outras configurações.</div>
  <button class="full" data-act="closesheet" data-v="create">Cancelar</button>
 </div></div>
 
@@ -548,7 +548,8 @@ function fillMenu(){
  if(own){
   x+=`<div class="own"><h3>⚙️ Configurações da mesa</h3>
   <div class="g2"><label>Nome da mesa<input id="o_title" maxlength="30" value="${esc(S.cfg.title)}"></label><label>Máx. de jogadores<select id="o_max">${[2,3,4,5,6,7,8,9].map(k=>`<option ${k===S.cfg.max?'selected':''}>${k}</option>`).join('')}</select></label></div>
-  <div class="g3"><label>Buy-in (R$)<input id="o_bi" inputmode="decimal" value="${sh(S.cfg.buyin)}"></label><label>Small blind<input id="o_sb" inputmode="decimal" value="${sh(S.cfg.sb)}"></label><label>Big blind<input id="o_bb" inputmode="decimal" value="${sh(S.cfg.bb)}"></label></div>
+  <div class="note">Buy-in da mesa: <b>${fmt(S.cfg.buyin)}</b> (definido na criação, não muda). Toda recompra tem esse mesmo valor.</div>
+  <div class="g2"><label>Small blind<input id="o_sb" inputmode="decimal" value="${sh(S.cfg.sb)}"></label><label>Big blind<input id="o_bb" inputmode="decimal" value="${sh(S.cfg.bb)}"></label></div>
   <button class="ok full" data-act="savecfg">Salvar configurações</button>
   <div class="note">Blinds novos valem a partir da próxima mão.</div>
   <h3>Jogadores (ordem dos lugares)</h3>
@@ -675,8 +676,8 @@ document.addEventListener('click',e=>{
   case 'kick':if(isOwner()&&between()&&twoTap(b,'k'+p,'Confirmar?'))mutate(()=>{S.p[p].away=true;log(`${nm(p)} foi tirado da mesa`)});break;
   case 'ownback':if(isOwner()&&between())mutate(()=>{S.p[p].away=false;log(`${nm(p)} voltou`)});break;
   case 'up':if(isOwner()&&between()&&p>0)mutate(()=>{[S.p[p-1],S.p[p]]=[S.p[p],S.p[p-1]];if(S.h){S.h=null}if(S.dealer===p)S.dealer=p-1;else if(S.dealer===p-1)S.dealer=p});break;
-  case 'savecfg':if(isOwner()){const bi=parse($('o_bi').value),sv=parse($('o_sb').value),bv=parse($('o_bb').value),t=$('o_title').value.trim().slice(0,30),mx=+$('o_max').value;
-   mutate(()=>{const c=Object.assign({},S.cfg);if(t)c.title=t;if(mx)c.max=mx;if(bi)c.buyin=bi;if(sv)c.sb=sv;c.bb=Math.max(bv||c.bb,c.sb);S.cfg=c;log('Configurações da mesa alteradas')},{owner:true,undo:false});toast('Configurações salvas')}break;
+  case 'savecfg':if(isOwner()){const sv=parse($('o_sb').value),bv=parse($('o_bb').value),t=$('o_title').value.trim().slice(0,30),mx=+$('o_max').value;
+   mutate(()=>{const c=Object.assign({},S.cfg);if(t)c.title=t;if(mx)c.max=mx;if(sv)c.sb=sv;c.bb=Math.max(bv||c.bb,c.sb);S.cfg=c;log('Configurações da mesa alteradas')},{owner:true,undo:false});toast('Configurações salvas')}break;
   case 'reset':if(isOwner()&&between()&&twoTap(b,'reset','Toque de novo para zerar'))mutate(()=>{S.p.forEach(x=>{x.stack=S.cfg.buyin;x.inv=S.cfg.buyin});S.h=null;S.hand=0;S.undo=[];log('Fichas zeradas: novo jogo')},{undo:false});break;
   case 'closeroom':if(isOwner()&&twoTap(b,'close','Toque de novo para confirmar'))mutate(()=>{log(OPEN?'Mesa fechada pelo dono':'Mesa reaberta')},{owner:true,undo:false,aberta:!OPEN});break;
   case 'golobby':location.hash='mesas';break;
