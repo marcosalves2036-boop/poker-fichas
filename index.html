@@ -12,7 +12,15 @@
 :root{color-scheme:dark;--felt:#0e4a35;--felt2:#0a3325;--gold:#f2c14e;--txt:#f4f1e8;--mut:rgba(244,241,232,.62);--red:#c8453b;--blue:#2f7ad9;--line:rgba(255,255,255,.13)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--felt2);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
-body{min-height:100vh;min-height:100dvh;background:radial-gradient(ellipse at top,#16654a 0%,var(--felt) 45%,var(--felt2) 100%) fixed}
+body{min-height:100vh;min-height:100dvh;background:radial-gradient(ellipse at top,var(--felt0) 0%,var(--felt) 45%,var(--felt2) 100%) fixed}
+:root{--felt0:#16654a;--sheet:#13241d;--dock:rgba(7,30,22,.94)}
+:root[data-tema=azul]{--felt0:#1d4f8f;--felt:#123a6b;--felt2:#0a2142;--sheet:#11223a;--dock:rgba(6,20,40,.94)}
+:root[data-tema=vinho]{--felt0:#7a1f33;--felt:#5a1424;--felt2:#330a14;--sheet:#2a1018;--dock:rgba(36,8,15,.94);--gold:#f4c86a}
+:root[data-tema=noite]{--felt0:#2a2f38;--felt:#1b1f26;--felt2:#0e1014;--sheet:#171a20;--dock:rgba(12,14,18,.95);--gold:#e8c35a}
+:root[data-tema=roxo]{--felt0:#4b2a86;--felt:#341c63;--felt2:#1c0f38;--sheet:#1f1438;--dock:rgba(22,12,42,.94)}
+.cv{display:inline-flex;align-items:center;gap:.3em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;width:1.15em;height:1.15em;border-radius:50%;flex:none;background:radial-gradient(circle,var(--c) 0 38%,#fff 39% 44%,var(--c) 45% 100%);box-shadow:inset 0 0 0 .14em rgba(0,0,0,.12),0 .06em 0 rgba(0,0,0,.35);position:relative}
+.chip::before{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(#fff 0 12deg,transparent 12deg 45deg);-webkit-mask:radial-gradient(circle,transparent 0 62%,#000 63%);mask:radial-gradient(circle,transparent 0 62%,#000 63%)}
 button{font:inherit;color:var(--txt);border:0;border-radius:14px;background:rgba(255,255,255,.13);height:56px;font-size:17px;font-weight:650;cursor:pointer;touch-action:manipulation}
 button:active{transform:scale(.97)}button:disabled{opacity:.28}
 button small{display:block;font-size:13px;font-weight:600;opacity:.92}
@@ -25,7 +33,7 @@ button small{display:block;font-size:13px;font-weight:600;opacity:.92}
 .empty{text-align:center;color:var(--mut);padding:30px 10px;font-size:15px;line-height:1.5;border:1px dashed var(--line);border-radius:18px}
 .empty a{color:var(--gold)}
 .note{font-size:12.5px;color:var(--mut);margin-top:8px;line-height:1.4}
-#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);background:#13241d;border:1px solid var(--line);padding:10px 16px;border-radius:14px;font-size:14px;z-index:20;max-width:90vw;text-align:center}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);background:var(--sheet);border:1px solid var(--line);padding:10px 16px;border-radius:14px;font-size:14px;z-index:20;max-width:90vw;text-align:center}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -60,6 +68,7 @@ button small{display:block;font-size:13px;font-weight:600;opacity:.92}
 <div id="lobby" class="hidden">
  <div class="lh"><h1>Fichas da mesa</h1><div class="sync" id="lsync"><i></i><span>Conectando…</span></div></div>
  <div class="lbtns"><button class="ok" data-act="gocreate">+ Criar mesa</button><button data-act="gocode">Entrar com código</button></div>
+ <button data-act="prefs" style="width:100%;height:46px;font-size:15px">⚙️ Preferências (tema e fichas)</button>
  <h2>Mesas abertas</h2>
  <div id="rooms"><div class="empty">Procurando mesas…</div></div>
  <div class="note">Mesas sem movimento há mais de 1 hora somem da lista. 🔒 = mesa com senha.</div>
@@ -113,7 +122,7 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:ce
 <div id="list"></div>
 
 <style>
-#dock{position:sticky;bottom:0;background:rgba(7,30,22,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:12px 12px calc(env(safe-area-inset-bottom) + 12px)}
+#dock{position:sticky;bottom:0;background:var(--dock);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:12px 12px calc(env(safe-area-inset-bottom) + 12px)}
 .dh{text-align:center;font-size:14px;color:var(--mut);margin-bottom:8px}
 .dh b{color:var(--gold);font-size:17px}.dh.turn b{font-size:20px}
 .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -138,7 +147,7 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:ce
 <style>
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;z-index:9}
 .modal.hidden{display:none}
-.sheet{background:#13241d;width:100%;max-height:90dvh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet{background:var(--sheet);width:100%;max-height:90dvh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
 .sheet h2{margin:0 0 6px;font-size:21px}
 .sheet h3{margin:18px 0 8px;font-size:14px;color:var(--mut);font-weight:600}
 .sheet label{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}
@@ -192,14 +201,33 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:ce
 
 <div id="menu" class="modal hidden"><div class="sheet" id="menuin"></div></div>
 
+<style>
+.temas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.temas button{height:64px;font-size:12px;padding:0;border:2px solid transparent;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px}
+.temas button.on,.vals button.on{border-color:var(--gold)}
+.vals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.vals button{height:auto;min-height:72px;padding:10px;font-size:15px;border:2px solid transparent;line-height:1.4}
+.prev{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;font-size:20px;font-weight:700;margin-top:12px;padding:14px;border-radius:14px;background:rgba(0,0,0,.2)}
+</style>
+<div id="prefs" class="modal hidden"><div class="sheet" id="prefsin"></div></div>
+
 <script>
 {
 const SB_URL='https://yfcdrgwlntsjjnctczdy.supabase.co';
 const SB_KEY='sb_publishable_7WpL1F9lgE04b64glHgHkA_TT1ZrLFo';
 const UNIT=50,STREETS=['Pré-flop','Flop','Turn','River'];
-const fmt=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
+const fmtB=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
+const PREF={get tema(){try{return localStorage.getItem('fm_tema')||'verde'}catch(e){return 'verde'}},get valor(){try{return localStorage.getItem('fm_valor')||'brl'}catch(e){return 'brl'}}};
+const CHIPC=[[10000,'#e8731c'],[5000,'#7b3fbf'],[2500,'#1b1b1b'],[1000,'#1f9d55'],[500,'#d0342c'],[200,'#e0b52a'],[100,'#2f6fd6'],[50,'#dcdcdc']];
+const chipNum=c=>{const v=c/100;return Number.isInteger(v)?String(v):v.toFixed(2).replace('.',',').replace(/0$/,'')};
+const chipCol=c=>{for(const [v,col] of CHIPC)if(c>=v)return col;return '#dcdcdc'};
+const fmt=c=>PREF.valor==='fichas'?`<span class="cv"><i class="chip" style="--c:${chipCol(c)}"></i>${chipNum(c)}</span>`:fmtB(c);
+const fmtT=c=>PREF.valor==='fichas'?chipNum(c)+' em fichas':fmtB(c);
+const tok=c=>'§'+Math.round(c)+'§';
+const rm=t=>esc(t).replace(/§(\d+)§/g,(_,n)=>fmt(+n));
 const sh=c=>(c/100).toFixed(2).replace('.',',');
 const sfmt=c=>(c>0?'+':c<0?'−':'')+fmt(Math.abs(c));
+document.documentElement.dataset.tema=PREF.tema;
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const $=id=>document.getElementById(id);
 const sum=a=>a.reduce((x,y)=>x+y,0);
@@ -280,7 +308,7 @@ function announce(fromMe){
  if(!S)return;
  const m=me(),L=S.last,W=S.lastWin,tk=turnKey();
  let out=null;
- if(W&&W.id!==shownWin){shownWin=W.id;out=['win','🏆 '+esc(W.msg),'Fim da mão']}
+ if(W&&W.id!==shownWin){shownWin=W.id;out=['win','🏆 '+rm(W.msg),'Fim da mão']}
  else if(L&&L.id!==shownId){
   shownId=L.id;
   const who=esc(nm(L.who)),STN=['Pré-flop','Flop','Turn','River'];
@@ -341,7 +369,7 @@ function endRound(){
  if(h.street>=3||withChips<=1){h.runout=h.street<3;h.street=4;h.toAct=-1;buildPots();return}
  h.street++;next(nextIdx(S.dealer,inPlay));
 }
-function winFold(){const h=S.h,w=ALL().find(inPlay),t=sum(h.com);S.p[w].stack+=t;h.won[w]=t;finish(`${nm(w)} levou ${fmt(t)}`)}
+function winFold(){const h=S.h,w=ALL().find(inPlay),t=sum(h.com);S.p[w].stack+=t;h.won[w]=t;finish(`${nm(w)} levou ${tok(t)}`)}
 function buildPots(){
  const h=S.h,cont=ALL().filter(inPlay),lv=[...new Set(cont.map(i=>h.com[i]))].sort((a,b)=>a-b),pots=[];let prev=0;
  for(const L of lv){
@@ -359,7 +387,7 @@ function give(pot,ws){
  const ord=Array.from({length:n},(_,o)=>(S.dealer+1+o)%n).filter(i=>ws.includes(i));
  for(const i of ord){if(rem<=0)break;S.p[i].stack+=UNIT;S.h.won[i]+=UNIT;rem-=UNIT}
 }
-function finishShow(){const h=S.h;finish(ALL().filter(i=>h.won[i]>0).map(i=>`${nm(i)} levou ${fmt(h.won[i])}`).join(' · '))}
+function finishShow(){const h=S.h;finish(ALL().filter(i=>h.won[i]>0).map(i=>`${nm(i)} levou ${tok(h.won[i])}`).join(' · '))}
 function finish(msg){
  const h=S.h;h.street=5;h.toAct=-1;h.msg=msg;S.lastWin={id:rid(4),msg};h.res=ALL().map(i=>S.p[i].stack-h.start[i]);
  log(msg);
@@ -457,10 +485,10 @@ function render(){
  if(!OPEN)$('ttl').textContent+=' (fechada)';
  const h=S.h,live=h&&h.street<5;
  $('streets').innerHTML=STREETS.map((s,k)=>`<span class="${h&&h.street===k?'on':''}">${s}</span>`).join('');
- $('pot').textContent=fmt(!live?0:h.street===4?sum(h.pots.slice(h.pi).map(p=>p.amt)):sum(h.com));
+ $('pot').innerHTML=fmt(!live?0:h.street===4?sum(h.pots.slice(h.pi).map(p=>p.amt)):sum(h.com));
  $('sub').textContent=`Mão #${S.hand} · Blinds ${sh(S.cfg.sb)} / ${sh(S.cfg.bb)} · ${S.p.filter(x=>!x.away).length}/${S.cfg.max} na mesa`;
  const alive=ALL().filter(has);
- $('msg').innerHTML=!h?`Buy-in ${fmt(S.cfg.buyin)} cada · ficha mín. R$ 0,50`:h.street===5?(alive.length===1&&N()>1?`👑 ${esc(nm(alive[0]))} é o rei da mesa!`:esc(h.msg)):h.street===4?'Showdown':`Vez de ${esc(nm(h.toAct))}`;
+ $('msg').innerHTML=!h?`Buy-in ${fmt(S.cfg.buyin)} cada · ficha mín. ${fmt(50)}`:h.street===5?(alive.length===1&&N()>1?`👑 ${esc(nm(alive[0]))} é o rei da mesa!`:rm(h.msg)):h.street===4?'Showdown':`Vez de ${esc(nm(h.toAct))}`;
  $('list').innerHTML=N()?ALL().map(rowHTML).join(''):'<div class="empty">Ninguém sentou ainda.</div>';
  $('dock').innerHTML=dockHTML();
  if(!$('menu').classList.contains('hidden'))fillMenu();
@@ -477,7 +505,7 @@ function openJoin(){
  if(!S)return;
  const full=S.p.filter(x=>!x.away).length>=S.cfg.max;
  $('jt').textContent=`Entrar em “${S.cfg.title||'Mesa'}”`;
- $('jinfo').textContent=full?'A mesa está cheia. Você pode assistir, ou voltar ao seu lugar se já estava sentado.':`Você entra com ${fmt(S.cfg.buyin)} em fichas.${S.h&&S.h.street<5?' Como tem mão rolando, você joga a partir da próxima.':''}`;
+ $('jinfo').textContent=full?'A mesa está cheia. Você pode assistir, ou voltar ao seu lugar se já estava sentado.':`Você entra com ${fmtT(S.cfg.buyin)}.${S.h&&S.h.street<5?' Como tem mão rolando, você joga a partir da próxima.':''}`;
  $('jname').value='';
  $('jback').innerHTML=S.p.length?'<h3>Já estava na mesa? Toque no seu nome</h3><div class="blist">'+ALL().map(i=>`<button data-act="reclaim" data-p="${i}">${esc(nm(i))}</button>`).join('')+'</div>':'';
  $('join').classList.remove('hidden');
@@ -504,7 +532,7 @@ function settle(){
 }
 function fillMenu(){
  const m=me(),btw=between(),own=isOwner();
- let x=`<h2>${esc(S.cfg.title||'Mesa')}</h2><div class="note">Código da mesa: <b>${esc(ROOM)}</b></div>`;
+ let x=`<h2>${esc(S.cfg.title||'Mesa')}</h2><div class="note">Código da mesa: <b>${esc(ROOM)}</b></div><button class="full" data-act="prefs">⚙️ Minhas preferências (tema e fichas)</button>`;
  x+='<h3>Você</h3>';
  if(m>=0){
   x+=`<div class="g2"><label>Seu nome<input id="myname" maxlength="14" value="${esc(nm(m))}"></label><button class="full" data-act="rename" style="align-self:end">Trocar nome</button></div>`;
@@ -530,7 +558,7 @@ function fillMenu(){
   <button class="danger full" data-act="closeroom">${OPEN?'Fechar a mesa (tirar da lista)':'Reabrir a mesa na lista'}</button>
   </div>`;
  }
- x+='<h3>Histórico</h3><div class="log">'+(S.log.length?S.log.map(l=>`<div>#${num(l.n)} · ${esc(l.msg)}</div>`).join(''):'<div class="note">Nada ainda.</div>')+'</div>';
+ x+='<h3>Histórico</h3><div class="log">'+(S.log.length?S.log.map(l=>`<div>#${num(l.n)} · ${rm(l.msg)}</div>`).join(''):'<div class="note">Nada ainda.</div>')+'</div>';
  x+='<h3>Mesas</h3><div class="g2"><button class="full" data-act="golobby">Mesas abertas</button><button class="full" data-act="gocreate">Criar nova mesa</button></div>';
  x+='<button class="full" data-act="close">Fechar menu</button>';
  const keep=document.activeElement&&document.activeElement.id&&$('menuin').contains(document.activeElement);
@@ -538,6 +566,21 @@ function fillMenu(){
  $('menuin').innerHTML=x;
 }
 function twoTap(b,key,txt){if(Date.now()-(UI.arm[key]||0)>3000){UI.arm[key]=Date.now();b.textContent=txt;return false}UI.arm[key]=0;return true}
+
+/* ---------- preferências (só deste celular) ---------- */
+const TEMAS=[['verde','Feltro','#0e4a35'],['azul','Azul','#123a6b'],['vinho','Vinho','#5a1424'],['noite','Noite','#1b1f26'],['roxo','Roxo','#341c63']];
+function fillPrefs(){
+ $('prefsin').innerHTML=`<h2>Preferências</h2><div class="note">Só muda no seu celular. Os outros jogadores continuam vendo do jeito deles.</div>
+ <h3>Tema da mesa</h3><div class="temas">${TEMAS.map(([k,l,c])=>`<button class="${PREF.tema===k?'on':''}" style="background:${c}" data-act="tema" data-v="${k}">${l}</button>`).join('')}</div>
+ <h3>Como mostrar os valores</h3><div class="vals">
+  <button class="${PREF.valor==='brl'?'on':''}" data-act="valor" data-v="brl"><b>Reais</b><br>R$ 15,00</button>
+  <button class="${PREF.valor==='fichas'?'on':''}" data-act="valor" data-v="fichas"><b>Fichas de cassino</b><br>coloridas por valor</button></div>
+ <div class="prev">${[50,100,200,500,1000,2500,5000,10000].map(fmt).join('')}</div>
+ <div class="note">No modo fichas, a cor da ficha mostra a faixa do valor: branca 0,5 · azul 1 · amarela 2 · vermelha 5 · verde 10 · preta 25 · roxa 50 · laranja 100+. 1 ficha = R$ 1.</div>
+ <button class="full ok" data-act="closesheet" data-v="prefs">Pronto</button>`;
+}
+function openPrefs(){$('menu').classList.add('hidden');fillPrefs();$('prefs').classList.remove('hidden')}
+function setPref(k,v){try{localStorage.setItem('fm_'+k,v)}catch(e){}if(k==='tema')document.documentElement.dataset.tema=v;fillPrefs();if(ROUTE==='mesa')render();else loadLobby()}
 
 /* ---------- lobby / criar ---------- */
 async function loadLobby(){
@@ -616,6 +659,9 @@ document.addEventListener('click',e=>{
   case 'menu':if(S){fillMenu();$('menu').classList.remove('hidden')}break;
   case 'close':$('menu').classList.add('hidden');break;
   case 'invite':invite();break;
+  case 'prefs':openPrefs();break;
+  case 'tema':setPref('tema',v);break;
+  case 'valor':setPref('valor',v);break;
   case 'hidealert':$('alert').classList.add('hidden');break;
   case 'openjoin':$('menu').classList.add('hidden');openJoin();break;
   case 'dojoin':doJoin();break;
@@ -623,7 +669,7 @@ document.addEventListener('click',e=>{
   case 'watch':$('join').classList.add('hidden');break;
   case 'unseat':LS.set('fm_me:'+ROOM,'');$('menu').classList.add('hidden');render();openJoin();break;
   case 'rename':{const n=$('myname').value.trim().slice(0,14);if(n&&m>=0&&!S.p.some((x,i)=>i!==m&&x.name.toLowerCase()===n.toLowerCase()))mutate(()=>{log(`${S.p[m].name} agora é ${n}`);S.p[m].name=n});else toast('Nome vazio ou já usado');break}
-  case 'rebuy':if(p===m||isOwner())mutate(()=>{S.p[p].stack+=S.cfg.buyin;S.p[p].inv+=S.cfg.buyin;log(`${nm(p)} fez recompra (+${fmt(S.cfg.buyin)})`)});break;
+  case 'rebuy':if(p===m||isOwner())mutate(()=>{S.p[p].stack+=S.cfg.buyin;S.p[p].inv+=S.cfg.buyin;log(`${nm(p)} fez recompra (+${tok(S.cfg.buyin)})`)});break;
   case 'leave':if(between()&&m>=0)mutate(()=>{S.p[m].away=true;log(`${nm(m)} saiu da mesa`)});break;
   case 'comeback':if(m>=0&&S.p.filter(x=>!x.away).length<S.cfg.max)mutate(()=>{S.p[m].away=false;log(`${nm(m)} voltou`)});else toast('A mesa está cheia');break;
   case 'kick':if(isOwner()&&between()&&twoTap(b,'k'+p,'Confirmar?'))mutate(()=>{S.p[p].away=true;log(`${nm(p)} foi tirado da mesa`)});break;
@@ -643,7 +689,7 @@ document.addEventListener('click',e=>{
  }
  keepAwake();
 });
-for(const id of ['menu','code','create'])$(id).addEventListener('click',e=>{if(e.target.id===id)$(id).classList.add('hidden')});
+for(const id of ['menu','code','create','prefs'])$(id).addEventListener('click',e=>{if(e.target.id===id)$(id).classList.add('hidden')});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 let lock=null;
 function keepAwake(){try{if(!lock&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{lock=l;l.addEventListener('release',()=>lock=null)}).catch(()=>{})}catch(e){}}
