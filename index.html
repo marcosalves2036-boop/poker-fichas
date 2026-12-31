@@ -187,7 +187,10 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:ce
 
 <div id="create" class="modal hidden"><div class="sheet">
  <h2>Criar mesa</h2>
- <div class="g2"><label>Nome da mesa<input id="c_title" maxlength="30" placeholder="Poker do sítio"></label><label>Seu nome<input id="c_me" maxlength="14" placeholder="Marcos"></label></div>
+ <h3>Tipo de jogo</h3>
+ <div class="vals tipo"><button class="on" data-act="tipo" data-v="ficticio"><b>🎲 Fictício</b><br>fichas de brincadeira, acerto entre vocês</button><button data-act="tipo" data-v="real" disabled><b>💰 Cash game</b><br>dinheiro real pelo app · em breve</button></div>
+ <div class="note">O cash game com Pix automático entra quando a conta Asaas estiver configurada.</div>
+ <div class="g2" style="margin-top:12px"><label>Nome da mesa<input id="c_title" maxlength="30" placeholder="Poker do sítio"></label><label>Seu nome<input id="c_me" maxlength="14" placeholder="Marcos"></label></div>
  <div class="g2"><label>Máx. de jogadores<select id="c_max"></select></label><label>Senha (opcional)<input id="c_pw" maxlength="30" placeholder="Vazio = aberta" autocomplete="off" autocapitalize="none"></label></div>
  <div class="g3"><label>Buy-in (R$)<input id="c_bi" inputmode="decimal" value="15,00"></label><label>Small blind<input id="c_sb" inputmode="decimal" value="0,50"></label><label>Big blind<input id="c_bb" inputmode="decimal" value="1,00"></label></div>
  <button class="ok full" data-act="docreate" id="cbtn">Criar e entrar</button>
@@ -210,6 +213,7 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:ce
 .temas button.on,.vals button.on{border-color:var(--gold)}
 .vals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .vals button{height:auto;min-height:72px;padding:10px;font-size:15px;border:2px solid transparent;line-height:1.4}
+.tipo button{font-size:13px}.tipo button b{font-size:16px}
 .prev{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;font-size:20px;font-weight:700;margin-top:12px;padding:14px;border-radius:14px;background:rgba(0,0,0,.2)}
 </style>
 <div id="prefs" class="modal hidden"><div class="sheet" id="prefsin"></div></div>
@@ -263,7 +267,7 @@ const me=()=>{const id=myId();return id?S.p.findIndex(x=>x.id===id):-1};
 function nextIdx(i,f){const n=N();for(let k=1;k<=n;k++){const j=(((i+k)%n)+n)%n;if(f(j))return j}return -1}
 const between=()=>!S.h||S.h.street===5;
 function fresh(cfg){return{cfg,p:[],dealer:0,hand:0,log:[],h:null,undo:[]}}
-function info(){return{jog:S.p.filter(x=>!x.away).length,com_fichas:ALL().filter(has).length,max:S.cfg.max,buyin:S.cfg.buyin,sb:S.cfg.sb,bb:S.cfg.bb,mao:S.hand}}
+function info(){return{tipo:S.cfg.tipo||'ficticio',jog:S.p.filter(x=>!x.away).length,com_fichas:ALL().filter(has).length,max:S.cfg.max,buyin:S.cfg.buyin,sb:S.cfg.sb,bb:S.cfg.bb,mao:S.hand}}
 
 /* ---------- banco ---------- */
 async function load(){
@@ -603,7 +607,7 @@ async function loadLobby(){
  setSync('live','Ao vivo');
  if(!data.length){$('rooms').innerHTML='<div class="empty">Nenhuma mesa aberta agora.<br>Crie uma e chame a galera.</div>';return}
  $('rooms').innerHTML=data.map(r=>{const i=r.info||{};const m=Math.max(0,Math.round((Date.now()-Date.parse(r.atualizada_em))/60000));
-  return `<a class="room" href="#${esc(r.id)}"><div class="rn">${r.tem_senha?'🔒 ':''}${esc(r.nome)}</div><span class="go">Entrar ›</span><div class="ri">${num(i.jog)}/${num(i.max)} na mesa · buy-in ${fmt(num(i.buyin))}</div><div class="ri">Blinds ${sh(num(i.sb))} / ${sh(num(i.bb))} · mão #${num(i.mao)} · ${m<1?'ativa agora':'ativa há '+m+' min'}</div></a>`}).join('');
+  return `<a class="room" href="#${esc(r.id)}"><div class="rn">${r.tem_senha?'🔒 ':''}${i.tipo==='real'?'💰 ':'🎲 '}${esc(r.nome)}</div><span class="go">Entrar ›</span><div class="ri">${num(i.jog)}/${num(i.max)} na mesa · buy-in ${fmt(num(i.buyin))}</div><div class="ri">Blinds ${sh(num(i.sb))} / ${sh(num(i.bb))} · mão #${num(i.mao)} · ${m<1?'ativa agora':'ativa há '+m+' min'}</div></a>`}).join('');
 }
 function openCreate(){
  $('c_max').innerHTML=[2,3,4,5,6,7,8,9].map(k=>`<option ${k===6?'selected':''}>${k}</option>`).join('');
@@ -615,7 +619,7 @@ async function createRoom(){
  if(!meName){$('cmsg').textContent='Coloque o seu nome.';return}
  const id='mesa-'+rid(3),tok=rid(12)+rid(12);
  const sbv=parse($('c_sb').value)||50;
- const cfg={title:($('c_title').value.trim()||'Mesa de poker').slice(0,30),max:+$('c_max').value||6,buyin:parse($('c_bi').value)||1500,sb:sbv,bb:Math.max(parse($('c_bb').value)||100,sbv)};
+ const cfg={tipo:UI.tipo||'ficticio',title:($('c_title').value.trim()||'Mesa de poker').slice(0,30),max:+$('c_max').value||6,buyin:parse($('c_bi').value)||1500,sb:sbv,bb:Math.max(parse($('c_bb').value)||100,sbv)};
  S=fresh(cfg);const pid=addPlayer(meName);S.p[0].owner=true;S.log=[{n:0,msg:`Mesa “${cfg.title}” criada por ${meName}`}];
  $('cbtn').disabled=true;$('cmsg').textContent='Criando…';
  const {data,error}=await sb.rpc('criar_mesa',{p_id:id,p_nome:cfg.title,p_senha:$('c_pw').value||null,p_token:tok,p_estado:S,p_info:info()});
@@ -693,6 +697,7 @@ document.addEventListener('click',e=>{
   case 'closeroom':if(isOwner()&&twoTap(b,'close','Toque de novo para confirmar'))mutate(()=>{log(OPEN?'Mesa fechada pelo dono':'Mesa reaberta')},{owner:true,undo:false,aberta:!OPEN});break;
   case 'golobby':location.hash='mesas';break;
   case 'gocreate':openCreate();break;
+  case 'tipo':UI.tipo=v;document.querySelectorAll('.tipo button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));break;
   case 'docreate':createRoom();break;
   case 'gocode':$('code').classList.remove('hidden');break;
   case 'docode':goCode();break;
