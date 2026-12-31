@@ -66,9 +66,8 @@ button small{display:block;font-size:13px;font-weight:600;opacity:.92}
 .go{grid-column:2;grid-row:1/span 3;background:var(--gold);color:#1d1606;font-weight:700;padding:10px 14px;border-radius:12px;font-size:15px}
 </style>
 <div id="lobby" class="hidden">
- <div class="lh"><h1>Fichas da mesa</h1><div class="sync" id="lsync"><i></i><span>Conectando…</span></div></div>
+ <div class="lh" style="position:relative"><button class="cbtn" data-act="prefs" aria-label="Configurações do jogador" style="position:absolute;right:0;top:0">⚙️</button><h1>Fichas da mesa</h1><div class="sync" id="lsync"><i></i><span>Conectando…</span></div></div>
  <div class="lbtns"><button class="ok" data-act="gocreate">+ Criar mesa</button><button data-act="gocode">Entrar com código</button></div>
- <button data-act="prefs" style="width:100%;height:46px;font-size:15px">⚙️ Preferências (tema e fichas)</button>
  <h2>Mesas abertas</h2>
  <div id="rooms"><div class="empty">Procurando mesas…</div></div>
  <div class="note">Mesas sem movimento há mais de 1 hora somem da lista. 🔒 = mesa com senha.</div>
@@ -76,7 +75,11 @@ button small{display:block;font-size:13px;font-weight:600;opacity:.92}
 
 <style>
 #app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding-top:calc(env(safe-area-inset-top) + 6px)}
-header{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:center;gap:8px;padding:0 12px}
+header{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:8px;padding:0 12px}
+.hbtns{display:flex;gap:6px}
+.shd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}.shd h2{margin:0}.shd .x{width:40px;height:40px;border-radius:50%;font-size:18px;padding:0;flex:none}
+.kicker{font-size:12px;color:var(--gold);font-weight:700;letter-spacing:.3px}
+.card{background:rgba(0,0,0,.18);border:1px solid var(--line);border-radius:16px;padding:4px 12px 12px;margin-top:12px}
 .cbtn{height:46px;width:46px;border-radius:50%;font-size:22px;padding:0}
 .hd{text-align:center}.hd b{font-size:17px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .board{text-align:center;padding:10px 12px 6px}
@@ -92,7 +95,7 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:ce
 <header>
  <button class="cbtn" data-act="undo" aria-label="Desfazer">↶</button>
  <div class="hd"><b id="ttl">Fichas da mesa</b><div class="sync" id="sync"><i></i><span>Conectando…</span></div></div>
- <button class="cbtn" data-act="menu" aria-label="Menu">☰</button>
+ <div class="hbtns"><button class="cbtn" data-act="menu" aria-label="Menu do jogo">☰</button><button class="cbtn" data-act="prefs" aria-label="Configurações do jogador">⚙️</button></div>
 </header>
 <div class="board">
  <div class="streets" id="streets"></div>
@@ -492,6 +495,7 @@ function render(){
  $('list').innerHTML=N()?ALL().map(rowHTML).join(''):'<div class="empty">Ninguém sentou ainda.</div>';
  $('dock').innerHTML=dockHTML();
  if(!$('menu').classList.contains('hidden'))fillMenu();
+ if(!$('prefs').classList.contains('hidden'))fillPrefs();
 }
 function quick(v){
  const p=UI.sizer.p,h=S.h,z=lim(p),pt=sum(h.com),call=h.cur-h.bet[p];let to=UI.sizer.to;
@@ -532,21 +536,14 @@ function settle(){
 }
 function fillMenu(){
  const m=me(),btw=between(),own=isOwner();
- let x=`<h2>${esc(S.cfg.title||'Mesa')}</h2><div class="note">Código da mesa: <b>${esc(ROOM)}</b></div><button class="full" data-act="prefs">⚙️ Minhas preferências (tema e fichas)</button>`;
- x+='<h3>Você</h3>';
- if(m>=0){
-  x+=`<div class="g2"><label>Seu nome<input id="myname" maxlength="14" value="${esc(nm(m))}"></label><button class="full" data-act="rename" style="align-self:end">Trocar nome</button></div>`;
-  x+=`<div class="g2"><button class="full" data-act="rebuy" data-p="${m}">Recompra<small>+${fmt(S.cfg.buyin)}</small></button>`+
-   (S.p[m].away?'<button class="full ok" data-act="comeback">Voltar pra mesa</button>':`<button class="full" data-act="leave" ${btw?'':'disabled'}>Sair da mesa</button>`)+'</div>';
-  x+='<button class="full" data-act="unseat">Não sou eu (trocar de jogador)</button>';
- }else x+='<button class="full ok" data-act="openjoin">Sentar na mesa</button>';
+ let x=`<div class="shd"><div><div class="kicker">☰ MENU DO JOGO</div><h2>${esc(S.cfg.title||'Mesa')}</h2></div><button class="x" data-act="close" aria-label="Fechar">✕</button></div><div class="note">Código da mesa: <b>${esc(ROOM)}</b> · buy-in ${fmt(S.cfg.buyin)} · blinds ${sh(S.cfg.sb)}/${sh(S.cfg.bb)}</div>`;
  const mid=!btw;
- x+='<h3>Placar e acerto</h3><div class="score">'+(N()?ALL().map(i=>{const v=S.p[i].stack-S.p[i].inv;return `<div><b>${esc(nm(i))}</b> — fichas ${fmt(S.p[i].stack)} · pôs ${fmt(S.p[i].inv)} · <span class="${v>0?'pos':v<0?'neg':''}">${sfmt(v)}</span></div>`}).join(''):'<div class="note">Ninguém sentou ainda.</div>');
+ x+='<div class="card"><h3>Placar e acerto</h3><div class="score">'+(N()?ALL().map(i=>{const v=S.p[i].stack-S.p[i].inv;return `<div><b>${esc(nm(i))}</b> — fichas ${fmt(S.p[i].stack)} · pôs ${fmt(S.p[i].inv)} · <span class="${v>0?'pos':v<0?'neg':''}">${sfmt(v)}</span></div>`}).join(''):'<div class="note">Ninguém sentou ainda.</div>');
  if(mid)x+='<div class="note">Mão em andamento — o acerto fecha ao fim da mão.</div>';
  else if(N()){const t=settle();x+=t.length?t.map(s=>`<div class="settle">${s}</div>`).join(''):'<div class="settle">Ninguém deve nada</div>'}
- x+='</div>';
+ x+='</div></div>';
  if(own){
-  x+=`<div class="own"><h3>⚙️ Configurações da mesa</h3>
+  x+=`<div class="own"><h3>Configurações da mesa (dono)</h3>
   <div class="g2"><label>Nome da mesa<input id="o_title" maxlength="30" value="${esc(S.cfg.title)}"></label><label>Máx. de jogadores<select id="o_max">${[2,3,4,5,6,7,8,9].map(k=>`<option ${k===S.cfg.max?'selected':''}>${k}</option>`).join('')}</select></label></div>
   <div class="note">Buy-in da mesa: <b>${fmt(S.cfg.buyin)}</b> (definido na criação, não muda). Toda recompra tem esse mesmo valor.</div>
   <div class="g2"><label>Small blind<input id="o_sb" inputmode="decimal" value="${sh(S.cfg.sb)}"></label><label>Big blind<input id="o_bb" inputmode="decimal" value="${sh(S.cfg.bb)}"></label></div>
@@ -559,9 +556,8 @@ function fillMenu(){
   <button class="danger full" data-act="closeroom">${OPEN?'Fechar a mesa (tirar da lista)':'Reabrir a mesa na lista'}</button>
   </div>`;
  }
- x+='<h3>Histórico</h3><div class="log">'+(S.log.length?S.log.map(l=>`<div>#${num(l.n)} · ${rm(l.msg)}</div>`).join(''):'<div class="note">Nada ainda.</div>')+'</div>';
- x+='<h3>Mesas</h3><div class="g2"><button class="full" data-act="golobby">Mesas abertas</button><button class="full" data-act="gocreate">Criar nova mesa</button></div>';
- x+='<button class="full" data-act="close">Fechar menu</button>';
+ x+='<div class="card"><h3>Histórico</h3><div class="log">'+(S.log.length?S.log.map(l=>`<div>#${num(l.n)} · ${rm(l.msg)}</div>`).join(''):'<div class="note">Nada ainda.</div>')+'</div></div>';
+ x+='<div class="card"><h3>Mesas</h3><div class="g2"><button class="full" data-act="golobby">Mesas abertas</button><button class="full" data-act="gocreate">Criar nova mesa</button></div></div>';
  const keep=document.activeElement&&document.activeElement.id&&$('menuin').contains(document.activeElement);
  if(keep)return;
  $('menuin').innerHTML=x;
@@ -571,14 +567,29 @@ function twoTap(b,key,txt){if(Date.now()-(UI.arm[key]||0)>3000){UI.arm[key]=Date
 /* ---------- preferências (só deste celular) ---------- */
 const TEMAS=[['verde','Feltro','#0e4a35'],['azul','Azul','#123a6b'],['vinho','Vinho','#5a1424'],['noite','Noite','#1b1f26'],['roxo','Roxo','#341c63']];
 function fillPrefs(){
- $('prefsin').innerHTML=`<h2>Preferências</h2><div class="note">Só muda no seu celular. Os outros jogadores continuam vendo do jeito deles.</div>
- <h3>Tema da mesa</h3><div class="temas">${TEMAS.map(([k,l,c])=>`<button class="${PREF.tema===k?'on':''}" style="background:${c}" data-act="tema" data-v="${k}">${l}</button>`).join('')}</div>
- <h3>Como mostrar os valores</h3><div class="vals">
+ const keep=document.activeElement&&document.activeElement.id&&$('prefsin').contains(document.activeElement);
+ if(keep)return;
+ let x=`<div class="shd"><div><div class="kicker">⚙️ JOGADOR</div><h2>Suas configurações</h2></div><button class="x" data-act="closesheet" data-v="prefs" aria-label="Fechar">✕</button></div><div class="note">Só muda no seu celular.</div>`;
+ if(ROUTE==='mesa'&&S&&LOADED){
+  const m=me(),btw=between();
+  x+='<div class="card"><h3>Você na mesa</h3>';
+  if(m>=0){
+   x+=`<div class="g2"><label>Seu nome<input id="myname" maxlength="14" value="${esc(nm(m))}"></label><button class="full" data-act="rename" style="align-self:end">Trocar nome</button></div>`;
+   x+=`<div class="note">Suas fichas: <b>${fmt(S.p[m].stack)}</b></div>`;
+   x+=`<div class="g2"><button class="full" data-act="rebuy" data-p="${m}">Recompra<small>+${fmt(S.cfg.buyin)}</small></button>`+
+    (S.p[m].away?'<button class="full ok" data-act="comeback">Voltar pra mesa</button>':`<button class="full" data-act="leave" ${btw?'':'disabled'}>Sair da mesa</button>`)+'</div>';
+   x+='<button class="full" data-act="unseat">Não sou eu (trocar de jogador)</button>';
+  }else x+='<button class="full ok" data-act="openjoin">Sentar na mesa</button>';
+  x+='</div>';
+ }
+ x+=`<div class="card"><h3>Tema da mesa</h3><div class="temas">${TEMAS.map(([k,l,c])=>`<button class="${PREF.tema===k?'on':''}" style="background:${c}" data-act="tema" data-v="${k}">${l}</button>`).join('')}</div></div>
+ <div class="card"><h3>Como mostrar os valores</h3><div class="vals">
   <button class="${PREF.valor==='brl'?'on':''}" data-act="valor" data-v="brl"><b>Reais</b><br>R$ 15,00</button>
   <button class="${PREF.valor==='fichas'?'on':''}" data-act="valor" data-v="fichas"><b>Fichas de cassino</b><br>coloridas por valor</button></div>
  <div class="prev">${[50,100,200,500,1000,2500,5000,10000].map(fmt).join('')}</div>
- <div class="note">No modo fichas, a cor da ficha mostra a faixa do valor: branca 0,5 · azul 1 · amarela 2 · vermelha 5 · verde 10 · preta 25 · roxa 50 · laranja 100+. 1 ficha = R$ 1.</div>
+ <div class="note">Cores: branca 0,5 · azul 1 · amarela 2 · vermelha 5 · verde 10 · preta 25 · roxa 50 · laranja 100+. 1 ficha = R$ 1.</div></div>
  <button class="full ok" data-act="closesheet" data-v="prefs">Pronto</button>`;
+ $('prefsin').innerHTML=x;
 }
 function openPrefs(){$('menu').classList.add('hidden');fillPrefs();$('prefs').classList.remove('hidden')}
 function setPref(k,v){try{localStorage.setItem('fm_'+k,v)}catch(e){}if(k==='tema')document.documentElement.dataset.tema=v;fillPrefs();if(ROUTE==='mesa')render();else loadLobby()}
@@ -664,11 +675,11 @@ document.addEventListener('click',e=>{
   case 'tema':setPref('tema',v);break;
   case 'valor':setPref('valor',v);break;
   case 'hidealert':$('alert').classList.add('hidden');break;
-  case 'openjoin':$('menu').classList.add('hidden');openJoin();break;
+  case 'openjoin':$('menu').classList.add('hidden');$('prefs').classList.add('hidden');openJoin();break;
   case 'dojoin':doJoin();break;
   case 'reclaim':reclaim(p);break;
   case 'watch':$('join').classList.add('hidden');break;
-  case 'unseat':LS.set('fm_me:'+ROOM,'');$('menu').classList.add('hidden');render();openJoin();break;
+  case 'unseat':LS.set('fm_me:'+ROOM,'');$('menu').classList.add('hidden');$('prefs').classList.add('hidden');render();openJoin();break;
   case 'rename':{const n=$('myname').value.trim().slice(0,14);if(n&&m>=0&&!S.p.some((x,i)=>i!==m&&x.name.toLowerCase()===n.toLowerCase()))mutate(()=>{log(`${S.p[m].name} agora é ${n}`);S.p[m].name=n});else toast('Nome vazio ou já usado');break}
   case 'rebuy':if(p===m||isOwner())mutate(()=>{S.p[p].stack+=S.cfg.buyin;S.p[p].inv+=S.cfg.buyin;log(`${nm(p)} fez recompra (+${tok(S.cfg.buyin)})`)});break;
   case 'leave':if(between()&&m>=0)mutate(()=>{S.p[m].away=true;log(`${nm(m)} saiu da mesa`)});break;
