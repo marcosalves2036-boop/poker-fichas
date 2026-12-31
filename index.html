@@ -188,7 +188,7 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:ce
 <div id="create" class="modal hidden"><div class="sheet">
  <h2>Criar mesa</h2>
  <h3>Tipo de jogo</h3>
- <div class="vals tipo"><button class="on" data-act="tipo" data-v="ficticio"><b>🎲 Fictício</b><br>fichas de brincadeira, acerto entre vocês</button><button data-act="tipo" data-v="real"><b>💰 Cash game</b><br>dinheiro real pelo app</button></div>
+ <div class="vals tipo"><button class="on" data-act="tipo" data-v="ficticio"><b>🎲 Fictício</b></button><button data-act="tipo" data-v="real"><b>💰 Cash game</b></button></div>
  <div class="g2" style="margin-top:12px"><label>Nome da mesa<input id="c_title" maxlength="30" placeholder="Poker do sítio"></label><label>Seu nome<input id="c_me" maxlength="14" placeholder="Marcos"></label></div>
  <div class="g2"><label>Máx. de jogadores<select id="c_max"></select></label><label>Senha (opcional)<input id="c_pw" maxlength="30" placeholder="Vazio = aberta" autocomplete="off" autocapitalize="none"></label></div>
  <div class="g3"><label>Buy-in (R$)<input id="c_bi" inputmode="decimal" value="15,00"></label><label>Small blind<input id="c_sb" inputmode="decimal" value="0,50"></label><label>Big blind<input id="c_bb" inputmode="decimal" value="1,00"></label></div>
@@ -212,7 +212,8 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:ce
 .temas button.on,.vals button.on{border-color:var(--gold)}
 .vals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .vals button{height:auto;min-height:72px;padding:10px;font-size:15px;border:2px solid transparent;line-height:1.4}
-.tipo button{font-size:13px}.tipo button b{font-size:16px}
+.tipo button{min-height:56px}.tipo button b{font-size:17px}
+.tt{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;margin-left:6px;vertical-align:middle;background:rgba(255,255,255,.16);color:var(--txt)}.tt.cash{background:var(--gold);color:#1d1606}
 .prev{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;font-size:20px;font-weight:700;margin-top:12px;padding:14px;border-radius:14px;background:rgba(0,0,0,.2)}
 </style>
 <div id="prefs" class="modal hidden"><div class="sheet" id="prefsin"></div></div>
@@ -606,7 +607,7 @@ async function loadLobby(){
  setSync('live','Ao vivo');
  if(!data.length){$('rooms').innerHTML='<div class="empty">Nenhuma mesa aberta agora.<br>Crie uma e chame a galera.</div>';return}
  $('rooms').innerHTML=data.map(r=>{const i=r.info||{};const m=Math.max(0,Math.round((Date.now()-Date.parse(r.atualizada_em))/60000));
-  return `<a class="room" href="#${esc(r.id)}"><div class="rn">${r.tem_senha?'🔒 ':''}${i.tipo==='real'?'💰 ':'🎲 '}${esc(r.nome)}</div><span class="go">Entrar ›</span><div class="ri">${num(i.jog)}/${num(i.max)} na mesa · buy-in ${fmt(num(i.buyin))}</div><div class="ri">Blinds ${sh(num(i.sb))} / ${sh(num(i.bb))} · mão #${num(i.mao)} · ${m<1?'ativa agora':'ativa há '+m+' min'}</div></a>`}).join('');
+  return `<a class="room" href="#${esc(r.id)}"><div class="rn">${r.tem_senha?'🔒 ':''}${esc(r.nome)}<span class="tt ${i.tipo==='real'?'cash':''}">${i.tipo==='real'?'💰 CASH':'🎲 FICTÍCIO'}</span></div><span class="go">Entrar ›</span><div class="ri">${num(i.jog)}/${num(i.max)} na mesa · buy-in ${fmt(num(i.buyin))}</div><div class="ri">Blinds ${sh(num(i.sb))} / ${sh(num(i.bb))} · mão #${num(i.mao)} · ${m<1?'ativa agora':'ativa há '+m+' min'}</div></a>`}).join('');
 }
 function openCreate(){
  $('c_max').innerHTML=[2,3,4,5,6,7,8,9].map(k=>`<option ${k===6?'selected':''}>${k}</option>`).join('');
