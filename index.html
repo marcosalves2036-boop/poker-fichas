@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0a3325">
 <title>Fichas da mesa</title>
-<script src="mqtt.min.js"></script>
+<script src="supabase.js"></script>
 <style>
 :root{color-scheme:dark;--felt:#0e4a35;--felt2:#0a3325;--gold:#f2c14e;--txt:#f4f1e8;--mut:rgba(244,241,232,.62);--red:#c8453b;--blue:#2f7ad9;--line:rgba(255,255,255,.13)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -18,19 +18,44 @@ button:active{transform:scale(.97)}button:disabled{opacity:.28}
 button small{display:block;font-size:13px;font-weight:600;opacity:.92}
 .ok{background:var(--gold);color:#1d1606}.danger{background:var(--red)}
 .pos{color:#7fe0a6!important}.neg{color:#ff9b8f!important}
+.hidden{display:none!important}
+.sync{font-size:12px;color:var(--mut);display:flex;gap:6px;align-items:center;justify-content:center}
+.sync i{width:8px;height:8px;border-radius:50%;background:#888}
+.sync.live i{background:#5fe08f}.sync.off i{background:var(--red)}.sync.busy i{background:var(--gold)}
+.empty{text-align:center;color:var(--mut);padding:30px 10px;font-size:15px;line-height:1.5;border:1px dashed var(--line);border-radius:18px}
+.empty a{color:var(--gold)}
+.note{font-size:12.5px;color:var(--mut);margin-top:8px;line-height:1.4}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);background:#13241d;border:1px solid var(--line);padding:10px 16px;border-radius:14px;font-size:14px;z-index:20;max-width:90vw;text-align:center}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div id="toast" class="hidden"></div>
+
+<style>
+#lobby{min-height:100vh;min-height:100dvh;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 20px);max-width:640px;margin:0 auto}
+.lh{text-align:center}.lh h1{margin:0;font-size:30px;line-height:1.1}
+.lh .sync{margin-top:6px}
+.lbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px 0 8px}
+#lobby h2{font-size:15px;color:var(--mut);font-weight:600;margin:18px 0 8px}
+.room{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:14px 16px;border-radius:18px;background:rgba(0,0,0,.22);color:var(--txt);text-decoration:none;margin-bottom:8px;border:1px solid var(--line)}
+.rn{font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ri{grid-column:1;font-size:13px;color:var(--mut)}
+.go{grid-column:2;grid-row:1/span 3;background:var(--gold);color:#1d1606;font-weight:700;padding:10px 14px;border-radius:12px;font-size:15px}
+</style>
+<div id="lobby" class="hidden">
+ <div class="lh"><h1>Fichas da mesa</h1><div class="sync" id="lsync"><i></i><span>Conectando…</span></div></div>
+ <div class="lbtns"><button class="ok" data-act="gocreate">+ Criar mesa</button><button data-act="gocode">Entrar com código</button></div>
+ <h2>Mesas abertas</h2>
+ <div id="rooms"><div class="empty">Procurando mesas…</div></div>
+ <div class="note">Mesas sem movimento há mais de 1 hora somem da lista. 🔒 = mesa com senha.</div>
+</div>
+
 <style>
 #app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding-top:calc(env(safe-area-inset-top) + 6px)}
 header{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:center;gap:8px;padding:0 12px}
 .cbtn{height:46px;width:46px;border-radius:50%;font-size:22px;padding:0}
-.hd{text-align:center}
-.hd b{font-size:17px}
-.sync{font-size:12px;color:var(--mut);display:flex;gap:6px;align-items:center;justify-content:center}
-.sync i{width:8px;height:8px;border-radius:50%;background:#888}
-.sync.live i{background:#5fe08f}.sync.off i{background:var(--red)}
+.hd{text-align:center}.hd b{font-size:17px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .board{text-align:center;padding:10px 12px 6px}
 .streets{display:flex;gap:4px;font-size:11px;justify-content:center;flex-wrap:wrap}
 .streets span{padding:3px 8px;border-radius:99px;color:var(--mut);background:rgba(0,0,0,.22)}
@@ -40,30 +65,7 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:ce
 .msg{font-size:15px;font-weight:600;margin-top:4px;min-height:20px}
 .invite{height:40px;font-size:14px;padding:0 16px;margin-top:8px;background:#1f8f4e}
 </style>
-<style>
-.hidden{display:none!important}
-#lobby{min-height:100vh;min-height:100dvh;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 20px);max-width:640px;margin:0 auto}
-.lh{text-align:center}.lh h1{margin:0;font-size:30px;line-height:1.1}
-.lh .sync{margin-top:6px}
-.lbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px 0 8px}
-#lobby h2{font-size:15px;color:var(--mut);font-weight:600;margin:18px 0 8px}
-.room{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:14px 16px;border-radius:18px;background:rgba(0,0,0,.22);color:var(--txt);text-decoration:none;margin-bottom:8px;border:1px solid var(--line)}
-.room:active{transform:scale(.99)}
-.rn{font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ri{grid-column:1;font-size:13px;color:var(--mut)}
-.go{grid-column:2;grid-row:1/span 3;background:var(--gold);color:#1d1606;font-weight:700;padding:10px 14px;border-radius:12px;font-size:15px}
-.empty{text-align:center;color:var(--mut);padding:30px 10px;font-size:15px;line-height:1.5;border:1px dashed var(--line);border-radius:18px}
-.empty a{color:var(--gold)}
-</style>
-<div id="lobby" class="hidden">
- <div class="lh"><h1>Fichas da mesa</h1><div class="sync" id="lsync"><i></i><span>Conectando…</span></div></div>
- <div class="lbtns"><button class="ok" data-act="gocreate">+ Criar mesa</button><button data-act="gocode">Entrar com código</button></div>
- <h2>Mesas abertas</h2>
- <div id="rooms"><div class="empty">Procurando mesas…</div></div>
- <div class="note">Mesas sem movimento há mais de 15 minutos somem da lista. 🔒 = mesa com senha.</div>
-</div>
-
-<div id="app">
+<div id="app" class="hidden">
 <header>
  <button class="cbtn" data-act="undo" aria-label="Desfazer">↶</button>
  <div class="hd"><b id="ttl">Fichas da mesa</b><div class="sync" id="sync"><i></i><span>Conectando…</span></div></div>
@@ -86,7 +88,7 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:ce
 .pn{font-size:17px;font-weight:650;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .pn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .tag{font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:#fff;color:#111}
-.tag.bb{background:var(--gold)}.tag.sb{background:#cfe3ff}.tag.you{background:#7fb6ff;color:#08203d}
+.tag.bb{background:var(--gold)}.tag.sb{background:#cfe3ff}.tag.you{background:#7fb6ff;color:#08203d}.tag.own{background:#d9b3ff;color:#2a0f45}
 .sa{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums;margin-top:2px}
 .pm{text-align:right}
 .stk{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
@@ -99,8 +101,7 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:ce
 <style>
 #dock{position:sticky;bottom:0;background:rgba(7,30,22,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:12px 12px calc(env(safe-area-inset-bottom) + 12px)}
 .dh{text-align:center;font-size:14px;color:var(--mut);margin-bottom:8px}
-.dh b{color:var(--gold);font-size:17px}
-.dh.turn b{font-size:20px}
+.dh b{color:var(--gold);font-size:17px}.dh.turn b{font-size:20px}
 .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .fold{background:var(--red)}.call{background:var(--blue)}.raise{background:var(--gold);color:#1d1606}
 .wait{min-height:52px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mut);font-size:15px;border:1px dashed var(--line);border-radius:14px;font-weight:600;padding:6px 10px}
@@ -115,8 +116,7 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:ce
 .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:8px}
 .chips button{height:44px;padding:0 14px;font-size:15px}
 .chips button.sel{background:var(--gold);color:#1d1606}
-.wide{width:100%}
-.stack2{display:grid;gap:8px}
+.wide{width:100%}.stack2{display:grid;gap:8px}
 </style>
 <div id="dock"></div>
 </div>
@@ -133,228 +133,144 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:ce
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .sheet .full{width:100%;margin-top:8px;height:48px;font-size:16px}
-.seatlist{display:grid;gap:8px;margin-top:10px}
-.seatlist button{height:54px}
+.blist{display:grid;gap:8px;margin-top:8px}
+.blist button{height:50px}
 .score div,.log div{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.4}
 .settle{font-weight:700;color:var(--gold)}
 .log{max-height:220px;overflow:auto}
-.note{font-size:12.5px;color:var(--mut);margin-top:8px;line-height:1.4}
-#rebuys button{height:48px;font-size:15px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) 44px 92px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+.prow button{height:42px;font-size:14px;padding:0}
+.own{border:1px solid rgba(217,179,255,.4);border-radius:16px;padding:4px 12px 12px;margin-top:14px}
 </style>
-<div id="seat" class="modal hidden"><div class="sheet">
- <h2>Quem é você?</h2>
- <div class="note">Escolha o seu lugar na mesa. Os botões de aposta só aparecem no seu celular quando for a sua vez.</div>
- <div class="seatlist" id="seatlist"></div>
-</div></div>
-
-<div id="menu" class="modal hidden"><div class="sheet">
- <h2>Mesa</h2>
- <div class="note" id="mynote"></div>
- <button class="full" data-act="pickseat">Trocar meu lugar</button>
- <h3>Jogadores (na ordem em que estão sentados)</h3>
- <label>Quantidade<select id="np"></select></label>
- <div class="g2" id="names"></div>
- <h3>Valores</h3>
- <div class="g3"><label>Buy-in (R$)<input id="bi" inputmode="decimal"></label><label>Small blind<input id="sbv" inputmode="decimal"></label><label>Big blind<input id="bbv" inputmode="decimal"></label></div>
- <button class="ok full" data-act="savecfg">Salvar</button>
- <div class="note">Mudar a quantidade de jogadores começa um jogo novo. Nomes e blinds mudam na hora (blinds valem a partir da próxima mão).</div>
- <h3>Placar e acerto</h3>
- <div class="score" id="score"></div>
- <h3>Recompra</h3>
- <div class="g2" id="rebuys"></div>
- <h3>Histórico</h3>
- <div class="log" id="log"></div>
- <button class="danger full" data-act="newgame" id="ngb">Novo jogo (zerar tudo)</button>
- <h3>Mesas</h3>
- <div class="g2"><button class="full" data-act="golobby">Ver mesas abertas</button><button class="full" data-act="gocreate">Criar nova mesa</button></div>
- <button class="full" data-act="closeroom" id="crb">Fechar esta mesa (tirar da lista)</button>
- <button class="full" data-act="close">Fechar menu</button>
-</div></div>
-
-<div id="create" class="modal hidden"><div class="sheet">
- <h2>Criar mesa</h2>
- <label>Nome da mesa<input id="c_title" maxlength="30" placeholder="Ex.: Poker do sítio"></label>
- <div class="g2"><label>Jogadores<select id="c_n"></select></label><label>Senha (opcional)<input id="c_pw" maxlength="20" placeholder="Vazio = aberta" autocomplete="off"></label></div>
- <div class="g3"><label>Buy-in (R$)<input id="c_bi" inputmode="decimal" value="15,00"></label><label>Small blind<input id="c_sb" inputmode="decimal" value="0,50"></label><label>Big blind<input id="c_bb" inputmode="decimal" value="1,00"></label></div>
- <button class="ok full" data-act="docreate">Criar e entrar</button>
- <div class="note">Os nomes dos jogadores você ajusta depois no ☰ da mesa. A senha só barra a entrada pelo app; não use uma senha importante.</div>
- <button class="full" data-act="closesheet" data-v="create">Cancelar</button>
-</div></div>
-
-<div id="code" class="modal hidden"><div class="sheet">
- <h2>Entrar com código</h2>
- <label>Código da mesa<input id="codein" maxlength="40" placeholder="mesa-abc123" autocomplete="off" autocapitalize="none"></label>
- <button class="ok full" data-act="docode">Entrar</button>
- <button class="full" data-act="closesheet" data-v="code">Cancelar</button>
+<div id="join" class="modal hidden"><div class="sheet">
+ <h2 id="jt">Entrar na mesa</h2>
+ <label>Seu nome<input id="jname" maxlength="14" autocomplete="off" placeholder="Como a galera te chama"></label>
+ <button class="ok full" data-act="dojoin">Sentar na mesa</button>
+ <div id="jinfo" class="note"></div>
+ <div id="jback"></div>
+ <button class="full" data-act="watch">Só assistir</button>
 </div></div>
 
 <div id="pw" class="modal hidden"><div class="sheet">
  <h2>🔒 Mesa com senha</h2>
- <label>Senha<input id="pwin" maxlength="20" autocomplete="off" autocapitalize="none"></label>
+ <label>Senha<input id="pwin" maxlength="30" autocomplete="off" autocapitalize="none"></label>
  <div class="note" id="pwmsg"></div>
  <button class="ok full" data-act="pwok">Entrar</button>
  <button class="full" data-act="golobby">Voltar para as mesas</button>
 </div></div>
 
+<div id="create" class="modal hidden"><div class="sheet">
+ <h2>Criar mesa</h2>
+ <div class="g2"><label>Nome da mesa<input id="c_title" maxlength="30" placeholder="Poker do sítio"></label><label>Seu nome<input id="c_me" maxlength="14" placeholder="Marcos"></label></div>
+ <div class="g2"><label>Máx. de jogadores<select id="c_max"></select></label><label>Senha (opcional)<input id="c_pw" maxlength="30" placeholder="Vazio = aberta" autocomplete="off" autocapitalize="none"></label></div>
+ <div class="g3"><label>Buy-in (R$)<input id="c_bi" inputmode="decimal" value="15,00"></label><label>Small blind<input id="c_sb" inputmode="decimal" value="0,50"></label><label>Big blind<input id="c_bb" inputmode="decimal" value="1,00"></label></div>
+ <button class="ok full" data-act="docreate" id="cbtn">Criar e entrar</button>
+ <div class="note" id="cmsg">Só o celular que criar a mesa consegue mudar as configurações dela.</div>
+ <button class="full" data-act="closesheet" data-v="create">Cancelar</button>
+</div></div>
+
+<div id="code" class="modal hidden"><div class="sheet">
+ <h2>Entrar com código</h2>
+ <label>Código ou link da mesa<input id="codein" maxlength="200" placeholder="mesa-abc123" autocomplete="off" autocapitalize="none"></label>
+ <button class="ok full" data-act="docode">Entrar</button>
+ <button class="full" data-act="closesheet" data-v="code">Cancelar</button>
+</div></div>
+
+<div id="menu" class="modal hidden"><div class="sheet" id="menuin"></div></div>
+
 <script>
 {
-const UNIT=50,LKEY='fichasMesaV1',SEATKEY='fichasMesaSeat',DOC='mesa/estado';
-const STREETS=['Pré-flop','Flop','Turn','River'];
+const SB_URL='https://yfcdrgwlntsjjnctczdy.supabase.co';
+const SB_KEY='sb_publishable_7WpL1F9lgE04b64glHgHkA_TT1ZrLFo';
+const UNIT=50,STREETS=['Pré-flop','Flop','Turn','River'];
 const fmt=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
 const sh=c=>(c/100).toFixed(2).replace('.',',');
 const sfmt=c=>(c>0?'+':c<0?'−':'')+fmt(Math.abs(c));
-const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const $=id=>document.getElementById(id);
 const sum=a=>a.reduce((x,y)=>x+y,0);
-const NAMES=['Marcos','Jogador 2','Jogador 3','Jogador 4','Jogador 5','Jogador 6','Jogador 7','Jogador 8','Jogador 9'];
-let S,hist=[],rev=0;
-const UI={sizer:null,sel:[],arm:0};
-const NET={mode:'wait',got:false,tried:false};
-let mySeat=-1;
+const num=v=>{const n=Number(v);return isFinite(n)?Math.round(n):0};
+const parse=s=>{const n=parseFloat(String(s).replace(',','.'));return isFinite(n)&&n>0?Math.max(UNIT,Math.round(n*100/UNIT)*UNIT):null};
+const rid=k=>Math.random().toString(36).slice(2,2+k)+Math.random().toString(36).slice(2,2+k);
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+function toast(t){const el=$('toast');el.textContent=t;el.classList.remove('hidden');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.add('hidden'),3500)}
+function setSync(cls,txt){for(const id of ['sync','lsync']){const el=$(id);el.className='sync '+cls;el.lastElementChild.textContent=txt}}
 
-function fresh(cfg){cfg=cfg||{names:NAMES.slice(),n:6,buyin:1500,sb:50,bb:100};return{cfg,p:Array.from({length:cfg.n},()=>({stack:cfg.buyin,inv:cfg.buyin})),dealer:Math.floor(Math.random()*cfg.n),hand:0,log:[],h:null}}
-const N=()=>S.p.length;
-const ALL=()=>S.p.map((_,i)=>i);
-const nm=i=>S.cfg.names[i]||('Jogador '+(i+1));
-const has=i=>S.p[i].stack>0;
-function nextIdx(i,f){const n=N();for(let k=1;k<=n;k++){const j=(i+k)%n;if(f(j))return j}return -1}
-
-/* ---------- salvar / sincronizar ---------- */
+/* ---------- rotas ---------- */
 const RAW=decodeURIComponent((location.hash||'').replace('#',''));
 const ROUTE=(RAW===''||RAW==='mesas')?'lobby':RAW==='criar'?'criar':'mesa';
-const ROOM=ROUTE==='mesa'?RAW.replace(/[^a-z0-9-]/gi,'').slice(0,40):'';
-const LOBBY='fichasdamesa/v1/lobby/';
-const TOPIC='fichasdamesa/v1/'+ROOM+'/estado';
-const LK=LKEY+':'+ROOM,SK=SEATKEY+':'+ROOM;
-try{const v=localStorage.getItem(SK);mySeat=v!==null?+v:-1}catch(e){mySeat=-1}
-const ME=Math.random().toString(36).slice(2,10);
-let stamp=0;
-function saveLocal(){try{localStorage.setItem(LK,JSON.stringify({S,hist:hist.slice(-20),rev,stamp}))}catch(e){}}
-function loadLocal(){try{const x=JSON.parse(localStorage.getItem(LK)||'null');if(x&&x.S){S=x.S;hist=x.hist||[];rev=x.rev||0;stamp=x.stamp||0;return}}catch(e){}S=fresh()}
-function push(){hist.push(JSON.stringify(S));if(hist.length>20)hist.shift()}
-function commit(){rev++;stamp=Date.now();saveLocal();render();sendState();announce()}
-const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
-const CL=[];
-function sendState(){
- const msg=JSON.stringify({s:JSON.stringify(S),h:hist.slice(-20),rev,at:stamp,by:ME});
- CL.forEach(c=>{try{if(c.connected)c.publish(TOPIC,msg,{qos:1,retain:true})}catch(e){}});
-}
-function newer(d){return d.rev>rev||(d.rev===rev&&d.at>stamp)||(d.rev===rev&&d.at===stamp&&d.by>ME)}
-function applyRemote(d){
- if(!d||typeof d.s!=='string'||typeof d.rev!=='number')return;
- if(!newer(d)){if(d.rev<rev||(d.rev===rev&&d.at<stamp))sendState();return}
- try{const ns=JSON.parse(d.s);if(!ns||!Array.isArray(ns.p)||!ns.cfg)return;S=ns;hist=Array.isArray(d.h)?d.h.filter(x=>typeof x==='string'):[];rev=d.rev;stamp=d.at||0}catch(e){return}
- if(UI.sizer&&(!S.h||S.h.toAct!==UI.sizer.p))UI.sizer=null;
- if(S.h&&S.h.street!==4)UI.sel=[];
- if(mySeat>=N())mySeat=-1;
- saveLocal();render();announce();
-}
-function setSync(cls,txt){for(const id of ['sync','lsync']){const el=$(id);el.className='sync '+cls;el.lastElementChild.textContent=txt}}
-function updSync(){const n=CL.filter(c=>c.connected).length;if(n){NET.mode='live';setSync('live',ROOM?'Ao vivo · '+ROOM:'Ao vivo')}else if(NET.got||NET.tried){setSync('off','Reconectando…')}}
-function connect(){
- if(typeof mqtt==='undefined'){NET.mode='local';setSync('off','Offline — só neste celular');render();return}
- setSync('','Conectando…');
- BROKERS.forEach(url=>{
-  let c;try{c=mqtt.connect(url,{clientId:'fm_'+ME+'_'+CL.length,clean:true,reconnectPeriod:2000,connectTimeout:8000,keepalive:30})}catch(e){return}
-  CL.push(c);
-  c.on('connect',()=>{
-   c.subscribe(ROUTE==='mesa'?TOPIC:LOBBY+'+',{qos:1});
-   const was=NET.mode;NET.mode='live';updSync();if(was!=='live')render();
-   if(ROUTE==='mesa')setTimeout(()=>{if(rev>0)sendState();announce(true)},1500);
-  });
-  c.on('message',(t,buf)=>{
-   if(t.startsWith(LOBBY)){lobbyMsg(t,buf);return}
-   let d;try{d=JSON.parse(buf.toString())}catch(e){return}NET.got=true;applyRemote(d)});
-  c.on('close',updSync);c.on('offline',updSync);c.on('error',()=>{});
- });
- setTimeout(()=>{NET.tried=true;if(NET.mode!=='live'){NET.mode='local';setSync('off','Offline — só neste celular');render()}},12000);
- if(ROUTE==='mesa'){
-  setTimeout(()=>{if(mySeat<0&&NET.mode==='live'&&ready()&&gateOK())openSeat()},3000);
-  setTimeout(()=>{if(NET.mode==='live'&&!ready()){NET.missing=true;render()}},9000);
-  setInterval(()=>announce(true),60000);
- }else setInterval(renderLobby,30000);
-}
-const ready=()=>NET.got||rev>0||NET.mode==='local';
-let lastAnn=0;
-function announce(force){
- if(ROUTE!=='mesa'||!S||!ready()||NET.mode!=='live')return;
- if(!force&&Date.now()-lastAnn<15000)return;lastAnn=Date.now();
- const t=LOBBY+ROOM;
- const m=S.cfg.closed?'':JSON.stringify({id:ROOM,name:S.cfg.title||'Mesa',n:N(),buyin:S.cfg.buyin,sb:S.cfg.sb,bb:S.cfg.bb,lock:!!S.cfg.pw,hand:S.hand,alive:ALL().filter(has).length,at:Date.now()});
- CL.forEach(c=>{try{if(c.connected)c.publish(t,m,{qos:1,retain:true})}catch(e){}});
-}
-/* ---------- lobby ---------- */
-const ROOMS={};
-const num=v=>{const n=Number(v);return isFinite(n)?Math.round(n):0};
-function ago(t){const m=Math.max(0,Math.round((Date.now()-t)/60000));return m<1?'agora':m+' min'}
-function lobbyMsg(t,buf){
- const id=t.slice(LOBBY.length);if(!/^[a-z0-9-]{1,40}$/i.test(id))return;
- const str=buf.toString();if(!str){delete ROOMS[id];renderLobby();return}
- let d;try{d=JSON.parse(str)}catch(e){return}
- if(!d||d.id!==id)return;
- if(!ROOMS[id]||num(ROOMS[id].at)<num(d.at))ROOMS[id]=d;
- renderLobby();
-}
-function renderLobby(){
- if(ROUTE==='mesa')return;
- const now=Date.now(),list=Object.values(ROOMS).filter(r=>now-num(r.at)<15*60000).sort((a,b)=>num(b.at)-num(a.at));
- if(!list.length){$('rooms').innerHTML=`<div class="empty">${NET.mode==='live'?'Nenhuma mesa aberta agora.<br>Crie uma e chame a galera.':'Procurando mesas…'}</div>`;return}
- $('rooms').innerHTML=list.map(r=>`<a class="room" href="#${esc(r.id)}"><div class="rn">${r.lock?'🔒 ':''}${esc(String(r.name||'Mesa'))}</div><span class="go">Entrar ›</span><div class="ri">${num(r.n)} lugares · ${num(r.alive)} com fichas · buy-in ${fmt(num(r.buyin))}</div><div class="ri">Blinds ${sh(num(r.sb))} / ${sh(num(r.bb))} · mão #${num(r.hand)} · ativa ${ago(num(r.at))}</div></a>`).join('');
-}
-async function hashPw(id,pw){
- const txt='fm:'+id+':'+pw;
- try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
- catch(e){let h=5381;for(const ch of txt)h=((h*33)^ch.charCodeAt(0))>>>0;return 'd'+h.toString(16)}
-}
-function gateOK(){if(!S||!S.cfg.pw)return true;try{return localStorage.getItem('fm_pw:'+ROOM)===S.cfg.pw}catch(e){return false}}
-function openCreate(){
- $('c_n').innerHTML=[2,3,4,5,6,7,8,9].map(k=>`<option ${k===6?'selected':''}>${k}</option>`).join('');
- $('menu').classList.add('hidden');$('create').classList.remove('hidden');
-}
-async function createRoom(){
- const id='mesa-'+Math.random().toString(36).slice(2,8);
- const n=+$('c_n').value||6,bi=parse($('c_bi').value)||1500,sb=parse($('c_sb').value)||50,bb=Math.max(parse($('c_bb').value)||100,sb);
- const cfg={title:($('c_title').value.trim()||'Mesa de poker').slice(0,30),names:NAMES.slice(),n,buyin:bi,sb,bb,pw:''};
- const pw=$('c_pw').value;
- if(pw){cfg.pw=await hashPw(id,pw);try{localStorage.setItem('fm_pw:'+id,cfg.pw)}catch(e){}}
- const st=fresh(cfg);st.log.unshift({n:0,msg:`Mesa “${cfg.title}” criada`});
- try{localStorage.setItem(LKEY+':'+id,JSON.stringify({S:st,hist:[],rev:1,stamp:Date.now()}))}catch(e){}
- location.hash=id;
-}
-function openPw(){if($('pw').classList.contains('hidden')){$('pwin').value='';$('pwmsg').textContent='';$('pw').classList.remove('hidden')}}
-async function checkPw(){
- const h=await hashPw(ROOM,$('pwin').value);
- if(h===S.cfg.pw){try{localStorage.setItem('fm_pw:'+ROOM,h)}catch(e){}$('pw').classList.add('hidden');render();if(mySeat<0)openSeat()}
- else $('pwmsg').textContent='Senha errada, tenta de novo.';
-}
-function goCode(){const v=$('codein').value.trim().toLowerCase().replace(/^.*#/,'').replace(/[^a-z0-9-]/g,'');if(v)location.hash=v}
-function closeRoom(b){
- if(Date.now()-UI.arm>3000){UI.arm=Date.now();b.textContent='Toque de novo para fechar';return}
- push();S.cfg.closed=true;commit();announce(true);$('menu').classList.add('hidden');
-}
-async function invite(){
- const url=location.href.split('#')[0]+'#'+ROOM,text='Bora jogar? Abre aqui e escolhe teu nome na mesa de fichas: '+url;
- try{if(navigator.share){await navigator.share({title:'Fichas da mesa',text,url});return}}catch(e){if(e&&e.name==='AbortError')return}
- location.href='https://wa.me/?text='+encodeURIComponent(text);
-}
+const ROOM=ROUTE==='mesa'?RAW.toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,40):'';
 window.addEventListener('hashchange',()=>location.reload());
+const sb=window.supabase?window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false}}):null;
+
+/* ---------- estado ---------- */
+let S=null,rev=0,OPEN=true,BUSY=false,LOADED=false,MISSING=false;
+const UI={sizer:null,sel:[],arm:{}};
+const myId=()=>LS.get('fm_me:'+ROOM);
+const token=()=>LS.get('fm_tok:'+ROOM);
+const isOwner=()=>!!token();
+const unlocked=()=>LS.get('fm_ok:'+ROOM)==='1';
+const N=()=>S.p.length;
+const ALL=()=>S.p.map((_,i)=>i);
+const nm=i=>(S.p[i]&&S.p[i].name)||('Jogador '+(i+1));
+const has=i=>S.p[i].stack>0&&!S.p[i].away;
+const me=()=>{const id=myId();return id?S.p.findIndex(x=>x.id===id):-1};
+function nextIdx(i,f){const n=N();for(let k=1;k<=n;k++){const j=(((i+k)%n)+n)%n;if(f(j))return j}return -1}
+const between=()=>!S.h||S.h.street===5;
+function fresh(cfg){return{cfg,p:[],dealer:0,hand:0,log:[],h:null,undo:[]}}
+function info(){return{jog:S.p.filter(x=>!x.away).length,com_fichas:ALL().filter(has).length,max:S.cfg.max,buyin:S.cfg.buyin,sb:S.cfg.sb,bb:S.cfg.bb,mao:S.hand}}
+
+/* ---------- banco ---------- */
+async function load(){
+ const {data,error}=await sb.from('mesas').select('estado,rev,aberta,tem_senha').eq('id',ROOM).maybeSingle();
+ if(error)throw error;
+ return data;
+}
+function applyRow(row){
+ if(!row||!row.estado||num(row.rev)<rev)return false;
+ const ns=row.estado;if(!ns.cfg||!Array.isArray(ns.p))return false;
+ S=ns;S.undo=Array.isArray(S.undo)?S.undo:[];S.log=Array.isArray(S.log)?S.log:[];rev=num(row.rev);OPEN=row.aberta!==false;
+ if(UI.sizer&&(!S.h||S.h.toAct!==UI.sizer.p))UI.sizer=null;
+ if(!S.h||S.h.street!==4)UI.sel=[];
+ return true;
+}
+async function refresh(){try{const r=await load();if(r&&num(r.rev)>rev){applyRow(r);render()}}catch(e){}}
+function pushUndo(){const c=Object.assign({},S);delete c.cfg;delete c.undo;S.undo=[...S.undo.slice(-11),JSON.stringify(c)]}
+async function mutate(fn,opts={}){
+ if(BUSY||!S){if(BUSY)toast('Salvando, espera um segundo…');return}
+ const before=JSON.stringify(S);
+ if(opts.undo!==false)pushUndo();
+ if(fn()===false){S=JSON.parse(before);render();return}
+ const aberta=opts.aberta??OPEN;
+ UI.sizer=null;render();
+ BUSY=true;setSync('busy','Salvando…');
+ const args={p_id:ROOM,p_rev:rev+1,p_estado:S,p_info:info(),p_aberta:aberta,p_token:token()};
+ let ok=false;
+ try{const {data,error}=await sb.rpc('salvar_mesa',args);ok=!error&&data===true}catch(e){}
+ BUSY=false;
+ if(ok){rev++;OPEN=aberta;setSync('live','Ao vivo')}
+ else{
+  S=JSON.parse(before);
+  try{const r=await load();if(r){rev=0;applyRow(r)}}catch(e){}
+  setSync('live','Ao vivo');toast(opts.owner?'Não deu pra salvar (só quem criou a mesa pode mudar isso).':'Alguém mexeu ao mesmo tempo. A mesa foi atualizada, confira e jogue de novo.');
+ }
+ render();
+}
 
 /* ---------- regras ---------- */
 function put(i,a){S.p[i].stack-=a;S.h.bet[i]+=a;S.h.com[i]+=a}
 const inPlay=i=>S.h.inH[i]&&!S.h.fold[i];
 function startHand(){
- const live=ALL().filter(has);if(live.length<2)return;
- push();
- if(S.hand>0||!has(S.dealer))S.dealer=nextIdx(S.dealer,has);
+ const live=ALL().filter(has);if(live.length<2)return false;
+ if(S.dealer>=N()||S.hand>0||!has(S.dealer))S.dealer=nextIdx(Math.min(S.dealer,N()-1),has);
  S.hand++;
- const d=S.dealer,n=N();let sb,bb;
- if(live.length===2){sb=d;bb=nextIdx(d,has)}else{sb=nextIdx(d,has);bb=nextIdx(sb,has)}
+ const d=S.dealer,n=N();let sb_,bb;
+ if(live.length===2){sb_=d;bb=nextIdx(d,has)}else{sb_=nextIdx(d,has);bb=nextIdx(sb_,has)}
  const z=()=>Array(n).fill(0),f=()=>Array(n).fill(false);
- const h=S.h={street:0,bet:z(),com:z(),inH:ALL().map(has),fold:f(),cur:0,minR:S.cfg.bb,acted:f(),toAct:-1,sb,bb,start:S.p.map(x=>x.stack),msg:'',res:z(),pots:null,pi:0,won:z()};
- put(sb,Math.min(S.cfg.sb,S.p[sb].stack));put(bb,Math.min(S.cfg.bb,S.p[bb].stack));
- h.cur=Math.max(...h.bet);UI.sizer=null;UI.sel=[];
- next(live.length===2?sb:nextIdx(bb,i=>h.inH[i]));
- commit();
+ const h=S.h={street:0,bet:z(),com:z(),inH:ALL().map(has),fold:f(),cur:0,minR:S.cfg.bb,acted:f(),toAct:-1,sb:sb_,bb,start:S.p.map(x=>x.stack),msg:'',res:z(),pots:null,pi:0,won:z()};
+ put(sb_,Math.min(S.cfg.sb,S.p[sb_].stack));put(bb,Math.min(S.cfg.bb,S.p[bb].stack));
+ h.cur=Math.max(...h.bet);UI.sel=[];
+ next(live.length===2?sb_:nextIdx(bb,i=>h.inH[i]));
 }
 function needs(i){
  const h=S.h;if(!inPlay(i)||S.p[i].stack===0)return false;
@@ -394,72 +310,80 @@ function give(pot,ws){
  const ord=Array.from({length:n},(_,o)=>(S.dealer+1+o)%n).filter(i=>ws.includes(i));
  for(const i of ord){if(rem<=0)break;S.p[i].stack+=UNIT;S.h.won[i]+=UNIT;rem-=UNIT}
 }
-function awardPot(){const h=S.h;if(!h||h.street!==4||!UI.sel.length)return;push();give(h.pots[h.pi],UI.sel);h.pi++;UI.sel=[];autoPots();if(S.h.street===4)commit()}
 function finishShow(){const h=S.h;finish(ALL().filter(i=>h.won[i]>0).map(i=>`${nm(i)} levou ${fmt(h.won[i])}`).join(' · '))}
 function finish(msg){
  const h=S.h;h.street=5;h.toAct=-1;h.msg=msg;h.res=ALL().map(i=>S.p[i].stack-h.start[i]);
- S.log.unshift({n:S.hand,msg});
- ALL().forEach(i=>{if(h.inH[i]&&!has(i))S.log.unshift({n:S.hand,msg:`${nm(i)} quebrou`})});
- const live=ALL().filter(has);if(live.length===1)S.log.unshift({n:S.hand,msg:`👑 ${nm(live[0])} é o rei da mesa!`});
- if(S.log.length>120)S.log.length=120;
- commit();
+ log(msg);
+ ALL().forEach(i=>{if(h.inH[i]&&S.p[i].stack<=0)log(`${nm(i)} quebrou`)});
+ const live=ALL().filter(has);if(live.length===1&&N()>1)log(`👑 ${nm(live[0])} é o rei da mesa!`);
 }
+function log(msg){S.log.unshift({n:S.hand,msg});if(S.log.length>80)S.log.length=80}
 function lim(i){const h=S.h,max=h.bet[i]+S.p[i].stack,base=h.cur===0?S.cfg.bb:h.cur+h.minR;return{min:Math.min(base,max),max,can:max>h.cur&&ALL().some(j=>j!==i&&inPlay(j)&&S.p[j].stack>0)}}
 function clampTo(i,x){const z=lim(i);return Math.max(z.min,Math.min(z.max,Math.round(x/UNIT)*UNIT))}
-const canAct=i=>NET.mode!=='live'||mySeat===i;
 function act(p,type,to){
- const h=S.h;if(!h||h.toAct!==p||h.street>3||!canAct(p))return;
- if(type==='check'&&h.bet[p]!==h.cur)return;
- push();UI.sizer=null;
+ const h=S.h;if(!h||h.toAct!==p||h.street>3||me()!==p)return false;
+ if(type==='check'&&h.bet[p]!==h.cur)return false;
  if(type==='fold')h.fold[p]=true;
  else if(type==='call')put(p,Math.min(h.cur-h.bet[p],S.p[p].stack));
  else if(type==='raise'){to=clampTo(p,to);const inc=to-h.cur;put(p,to-h.bet[p]);if(inc>=h.minR)h.minR=inc;if(h.bet[p]>h.cur){h.cur=h.bet[p];h.acted=h.acted.map(()=>false)}}
- h.acted[p]=true;
- next((p+1)%N());
- if(S.h.street!==5)commit();
+ h.acted[p]=true;next((p+1)%N());
 }
-function rebuy(p){push();S.p[p].stack+=S.cfg.buyin;S.p[p].inv+=S.cfg.buyin;S.log.unshift({n:S.hand,msg:`${nm(p)} fez recompra (+${fmt(S.cfg.buyin)})`});commit();if(!$('menu').classList.contains('hidden'))fillMenu()}
-function undo(){if(!hist.length)return;S=JSON.parse(hist.pop());UI.sizer=null;UI.sel=[];commit()}
+function awardPot(sel){const h=S.h;if(!h||h.street!==4||!sel.length)return false;give(h.pots[h.pi],sel);h.pi++;autoPots()}
+function addPlayer(name){
+ const id=rid(5);
+ S.p.push({id,name,stack:S.cfg.buyin,inv:S.cfg.buyin});
+ const h=S.h;
+ if(h&&h.street<5){h.bet.push(0);h.com.push(0);h.inH.push(false);h.fold.push(true);h.acted.push(false);h.res.push(0);h.won.push(0);h.start.push(S.cfg.buyin)}
+ else if(h){h.res.push(0)}
+ log(`${name} sentou na mesa`);
+ return id;
+}
 
-/* ---------- tela ---------- */
+/* ---------- tela da mesa ---------- */
 function rowHTML(i){
- const h=S.h,live=h&&h.street<5,inh=live&&h.inH[i];
+ const h=S.h,live=h&&h.street<5,inh=live&&h.inH[i],pl=S.p[i];
  let tags='';
- if(mySeat===i&&NET.mode==='live')tags+='<span class="tag you">você</span>';
- if(S.dealer===i&&(live||has(i)))tags+='<span class="tag">D</span>';
+ if(me()===i)tags+='<span class="tag you">você</span>';
+ if(pl.owner)tags+='<span class="tag own">dono</span>';
+ if(S.dealer===i&&(live||has(i))&&S.hand>0)tags+='<span class="tag">D</span>';
  if(live&&h.sb===i)tags+='<span class="tag sb">SB</span>';
  if(live&&h.bb===i)tags+='<span class="tag bb">BB</span>';
  let ln='';
- if(!has(i)&&!inh)ln='<span class="st">Fora</span>';
+ if(pl.away)ln='<span class="st">Saiu</span>';
+ else if(!has(i)&&!inh)ln='<span class="st">Sem fichas</span>';
+ else if(live&&!inh)ln='<span class="st">Próxima mão</span>';
  else if(inh&&h.fold[i])ln='<span class="st">Desistiu</span>';
- else if(inh){if(h.bet[i]>0)ln=`<i></i>${fmt(h.bet[i])}`;if(S.p[i].stack===0)ln+='<span class="st ai">ALL-IN</span>'}
- const v=S.p[i].stack-S.p[i].inv;
+ else if(inh){if(h.bet[i]>0)ln=`<i></i>${fmt(h.bet[i])}`;if(pl.stack===0)ln+='<span class="st ai">ALL-IN</span>'}
+ const v=pl.stack-pl.inv;
  const sa=live?(inh?`Na mão: ${fmt(h.com[i])}`:''):(h&&h.street===5&&h.res[i]?`<span class="${h.res[i]>0?'pos':'neg'}">Última mão ${sfmt(h.res[i])}</span> · `:'')+`<span class="${v>0?'pos':v<0?'neg':''}">Saldo ${sfmt(v)}</span>`;
- const dim=(!has(i)&&!inh)||(inh&&h.fold[i]);
- return `<div class="pr ${h&&h.toAct===i?'on':''} ${dim?'f':''} ${mySeat===i&&NET.mode==='live'?'me':''}"><div><div class="pn"><b>${esc(nm(i))}</b>${tags}</div><div class="sa">${sa}</div></div><div class="pm"><div class="stk">${fmt(S.p[i].stack)}</div><div class="ln">${ln}</div></div></div>`;
+ const dim=pl.away||(!has(i)&&!inh)||(inh&&h.fold[i]);
+ return `<div class="pr ${h&&h.toAct===i?'on':''} ${dim?'f':''} ${me()===i?'me':''}"><div><div class="pn"><b>${esc(nm(i))}</b>${tags}</div><div class="sa">${sa}</div></div><div class="pm"><div class="stk">${fmt(pl.stack)}</div><div class="ln">${ln}</div></div></div>`;
 }
 function controls(i){
  const h=S.h;
  if(UI.sizer&&UI.sizer.p===i){
   return `<div class="sizer">
-  <div class="szv"><button data-act="szd" data-p="${i}" data-v="-1">−</button><div class="val">${h.cur===0?'Apostar':'Aumentar para'}<b>${fmt(UI.sizer.to)}</b></div><button data-act="szd" data-p="${i}" data-v="1">+</button></div>
-  <div class="q">${[['min','Mín'],['1','+1'],['5','+5'],['half','½ pote'],['pot','Pote'],['max','All-in']].map(([v,l])=>`<button data-act="szq" data-p="${i}" data-v="${v}">${l}</button>`).join('')}</div>
-  <div class="row2"><button data-act="szx">Cancelar</button><button class="ok" data-act="szok" data-p="${i}">Confirmar</button></div></div>`;
+  <div class="szv"><button data-act="szd" data-v="-1">−</button><div class="val">${h.cur===0?'Apostar':'Aumentar para'}<b>${fmt(UI.sizer.to)}</b></div><button data-act="szd" data-v="1">+</button></div>
+  <div class="q">${[['min','Mín'],['1','+1'],['5','+5'],['half','½ pote'],['pot','Pote'],['max','All-in']].map(([v,l])=>`<button data-act="szq" data-v="${v}">${l}</button>`).join('')}</div>
+  <div class="row2"><button data-act="szx">Cancelar</button><button class="ok" data-act="szok">Confirmar</button></div></div>`;
  }
  const call=Math.min(h.cur-h.bet[i],S.p[i].stack),z=lim(i);
  return `<div class="row">
-  <button class="fold" data-act="fold" data-p="${i}" ${call>0?'':'disabled'}>Desistir</button>
-  ${call>0?`<button class="call" data-act="call" data-p="${i}">${call===S.p[i].stack?'All-in':'Pagar'}<small>${fmt(call)}</small></button>`:`<button class="call" data-act="check" data-p="${i}">Passar</button>`}
-  <button class="raise" data-act="raise" data-p="${i}" ${z.can?'':'disabled'}>${h.cur===0?'Apostar':'Aumentar'}</button></div>`;
+  <button class="fold" data-act="fold" ${call>0?'':'disabled'}>Desistir</button>
+  ${call>0?`<button class="call" data-act="call">${call===S.p[i].stack?'All-in':'Pagar'}<small>${fmt(call)}</small></button>`:`<button class="call" data-act="check">Passar</button>`}
+  <button class="raise" data-act="raise" ${z.can?'':'disabled'}>${h.cur===0?'Apostar':'Aumentar'}</button></div>`;
 }
 function dockHTML(){
- const h=S.h,alive=ALL().filter(has),broke=ALL().filter(i=>!has(i));
- const me=NET.mode==='live'&&mySeat>=0?`<div class="dh">Você é <b>${esc(nm(mySeat))}</b> · ${fmt(S.p[mySeat].stack)}</div>`:'';
- if(NET.mode==='wait')return '<div class="wait">Conectando à mesa…</div>';
- if(!h||h.street===5){
-  const rb=broke.map(b=>`<button data-act="rebuy" data-p="${b}">Recompra ${esc(nm(b))}<small>+${fmt(S.cfg.buyin)}</small></button>`).join('');
-  if(alive.length<2)return me+`<div class="stack2">${rb||'<div class="wait">Fim de jogo</div>'}</div>`;
-  return me+`<div class="stack2"><button class="ok wide" data-act="deal">${h?'Próxima mão ▶':'Começar mão ▶'}</button>${rb}</div>`;
+ const h=S.h,m=me(),alive=ALL().filter(has);
+ const head=m>=0?`<div class="dh">Você é <b>${esc(nm(m))}</b> · ${fmt(S.p[m].stack)}</div>`:`<div class="dh">Você está só assistindo</div>`;
+ if(m<0&&between())return head+'<button class="ok wide" data-act="openjoin">Sentar na mesa</button>';
+ if(between()){
+  const btns=[];
+  if(m>=0&&S.p[m].away)btns.push('<button class="ok wide" data-act="comeback">Voltar pra mesa</button>');
+  else if(alive.length>=2)btns.push(`<button class="ok wide" data-act="deal">${h?'Próxima mão ▶':'Começar mão ▶'}</button>`);
+  else btns.push(`<div class="wait">${N()<2?'Esperando mais gente sentar… chame a galera!':alive.length===1?`👑 ${esc(nm(alive[0]))} é o rei da mesa`:'Ninguém com fichas'}</div>`);
+  if(m>=0&&S.p[m].stack<=0&&!S.p[m].away)btns.push(`<button data-act="rebuy" data-p="${m}">Recompra<small>+${fmt(S.cfg.buyin)}</small></button>`);
+  return head+`<div class="stack2">${btns.join('')}</div>`;
  }
  if(h.street===4){
   const p=h.pots[h.pi],lbl=h.pi===0?'Pote principal':`Pote lateral ${h.pi}`;
@@ -468,49 +392,54 @@ function dockHTML(){
   <button class="ok wide" data-act="award" ${UI.sel.length?'':'disabled'}>${UI.sel.length>1?'Dividir entre '+UI.sel.length:'Confirmar vencedor'}</button>`;
  }
  const i=h.toAct;
- if(canAct(i)){
-  const head=NET.mode==='live'?`<div class="dh turn"><b>SUA VEZ</b> · ${fmt(S.p[i].stack)}</div>`:`<div class="dh turn">Vez de <b>${esc(nm(i))}</b></div>`;
-  return head+controls(i);
- }
- return me+`<div class="wait">Vez de ${esc(nm(i))}…</div>`;
+ if(m===i)return `<div class="dh turn"><b>SUA VEZ</b> · ${fmt(S.p[i].stack)}</div>`+controls(i);
+ return head+`<div class="wait">Vez de ${esc(nm(i))}…</div>`;
 }
 function render(){
- if(!S||ROUTE!=='mesa')return;
- $('ttl').textContent=S.cfg.title||'Fichas da mesa';
- if(!ready()){$('list').innerHTML=`<div class="empty">${NET.missing?'Mesa não encontrada ou ainda vazia.<br><a href="#">Ver mesas abertas</a>':'Carregando mesa…'}</div>`;$('dock').innerHTML='';$('msg').textContent='';return}
- if(!gateOK()){$('list').innerHTML='<div class="empty">🔒 Esta mesa tem senha.</div>';$('dock').innerHTML='';$('msg').textContent='';openPw();return}
+ if(ROUTE!=='mesa')return;
+ if(!LOADED||!S){$('list').innerHTML=`<div class="empty">${MISSING?'Mesa não encontrada.<br><a href="#mesas">Ver mesas abertas</a>':'Carregando mesa…'}</div>`;$('dock').innerHTML='';return}
+ $('ttl').textContent=S.cfg.title||'Mesa';
+ if(!OPEN)$('ttl').textContent+=' (fechada)';
  const h=S.h,live=h&&h.street<5;
  $('streets').innerHTML=STREETS.map((s,k)=>`<span class="${h&&h.street===k?'on':''}">${s}</span>`).join('');
  $('pot').textContent=fmt(!live?0:h.street===4?sum(h.pots.slice(h.pi).map(p=>p.amt)):sum(h.com));
- $('sub').textContent=`Mão #${S.hand} · Blinds ${sh(S.cfg.sb)} / ${sh(S.cfg.bb)} · ${N()} jogadores`;
+ $('sub').textContent=`Mão #${S.hand} · Blinds ${sh(S.cfg.sb)} / ${sh(S.cfg.bb)} · ${S.p.filter(x=>!x.away).length}/${S.cfg.max} na mesa`;
  const alive=ALL().filter(has);
- let msg='';
- if(!h)msg=`Buy-in ${fmt(S.cfg.buyin)} cada · ficha mín. R$ 0,50`;
- else if(h.street===5)msg=alive.length===1?`👑 ${esc(nm(alive[0]))} é o rei da mesa!`:esc(h.msg);
- else if(h.street===4)msg='Showdown';
- else msg=`Vez de ${esc(nm(h.toAct))}`;
- $('msg').innerHTML=msg;
- $('list').innerHTML=ALL().map(rowHTML).join('');
+ $('msg').innerHTML=!h?`Buy-in ${fmt(S.cfg.buyin)} cada · ficha mín. R$ 0,50`:h.street===5?(alive.length===1&&N()>1?`👑 ${esc(nm(alive[0]))} é o rei da mesa!`:esc(h.msg)):h.street===4?'Showdown':`Vez de ${esc(nm(h.toAct))}`;
+ $('list').innerHTML=N()?ALL().map(rowHTML).join(''):'<div class="empty">Ninguém sentou ainda.</div>';
  $('dock').innerHTML=dockHTML();
+ if(!$('menu').classList.contains('hidden'))fillMenu();
 }
-function quick(p,v){
- const h=S.h,z=lim(p),pt=sum(h.com),call=h.cur-h.bet[p];let to=UI.sizer.to;
+function quick(v){
+ const p=UI.sizer.p,h=S.h,z=lim(p),pt=sum(h.com),call=h.cur-h.bet[p];let to=UI.sizer.to;
  if(v==='min')to=z.min;else if(v==='max')to=z.max;else if(v==='1')to+=100;else if(v==='5')to+=500;
  else if(v==='pot')to=h.cur+pt+call;else if(v==='half')to=h.cur+(pt+call)/2;
  UI.sizer.to=clampTo(p,to);render();
 }
 
-/* ---------- lugar e menu ---------- */
-function openSeat(){
- $('seatlist').innerHTML=ALL().map(i=>`<button class="${mySeat===i?'ok':''}" data-act="seatpick" data-p="${i}">${esc(nm(i))}</button>`).join('')+'<button data-act="seatpick" data-p="-1">Só assistir</button>';
- $('seat').classList.remove('hidden');
+/* ---------- entrar / sentar ---------- */
+function openJoin(){
+ if(!S)return;
+ const full=S.p.filter(x=>!x.away).length>=S.cfg.max;
+ $('jt').textContent=`Entrar em “${S.cfg.title||'Mesa'}”`;
+ $('jinfo').textContent=full?'A mesa está cheia. Você pode assistir, ou voltar ao seu lugar se já estava sentado.':`Você entra com ${fmt(S.cfg.buyin)} em fichas.${S.h&&S.h.street<5?' Como tem mão rolando, você joga a partir da próxima.':''}`;
+ $('jname').value='';
+ $('jback').innerHTML=S.p.length?'<h3>Já estava na mesa? Toque no seu nome</h3><div class="blist">'+ALL().map(i=>`<button data-act="reclaim" data-p="${i}">${esc(nm(i))}</button>`).join('')+'</div>':'';
+ $('join').classList.remove('hidden');
 }
-function pickSeat(i){if(!gateOK())return;mySeat=i;try{localStorage.setItem(SK,String(i))}catch(e){}$('seat').classList.add('hidden');$('menu').classList.add('hidden');UI.sizer=null;render()}
-const parse=s=>{const n=parseFloat(String(s).replace(',','.'));return isFinite(n)?Math.max(UNIT,Math.round(n*100/UNIT)*UNIT):null};
-function drawNames(n){
- const cur=[...$('names').querySelectorAll('input')].map(x=>x.value);
- $('names').innerHTML=Array.from({length:n},(_,i)=>`<label>Lugar ${i+1}<input id="nm${i}" maxlength="14" value="${esc(cur[i]??nm(i))}"></label>`).join('');
+async function doJoin(){
+ const name=$('jname').value.trim().slice(0,14);
+ if(!name){$('jinfo').textContent='Digite seu nome.';return}
+ if(S.p.some(x=>x.name.toLowerCase()===name.toLowerCase())){$('jinfo').textContent='Já tem alguém com esse nome. Se for você, toque no seu nome abaixo.';return}
+ if(S.p.filter(x=>!x.away).length>=S.cfg.max){$('jinfo').textContent='A mesa está cheia.';return}
+ let id;
+ $('join').classList.add('hidden');
+ await mutate(()=>{id=addPlayer(name)},{undo:false});
+ if(id&&S.p.some(x=>x.id===id)){LS.set('fm_me:'+ROOM,id);render()}
 }
+function reclaim(i){LS.set('fm_me:'+ROOM,S.p[i].id);$('join').classList.add('hidden');render();toast(`Você é ${nm(i)} neste celular`)}
+
+/* ---------- menu ---------- */
 function settle(){
  const b=ALL().map(i=>({i,v:S.p[i].stack-S.p[i].inv}));
  const cr=b.filter(x=>x.v>0).sort((a,c)=>c.v-a.v),db=b.filter(x=>x.v<0).map(x=>({i:x.i,v:-x.v})).sort((a,c)=>c.v-a.v),out=[];
@@ -519,79 +448,154 @@ function settle(){
  return out;
 }
 function fillMenu(){
- $('mynote').textContent=NET.mode==='live'?(mySeat>=0?`Neste celular você é ${nm(mySeat)}.`:'Neste celular você está só assistindo.'):'Offline: a mesa está só neste celular, passem o aparelho na vez de cada um.';
- $('np').innerHTML=[2,3,4,5,6,7,8,9].map(k=>`<option ${k===N()?'selected':''}>${k}</option>`).join('');
- $('names').innerHTML='';drawNames(N());
- $('bi').value=sh(S.cfg.buyin);$('sbv').value=sh(S.cfg.sb);$('bbv').value=sh(S.cfg.bb);
- const mid=S.h&&S.h.street<5;
- let s=ALL().map(i=>{const v=S.p[i].stack-S.p[i].inv;return `<div><b>${esc(nm(i))}</b> — fichas ${fmt(S.p[i].stack)} · pôs ${fmt(S.p[i].inv)} · <span class="${v>0?'pos':v<0?'neg':''}">${sfmt(v)}</span></div>`}).join('');
- if(mid)s+='<div class="note">Mão em andamento — o acerto fecha ao fim da mão.</div>';
- else{const t=settle();s+=t.length?t.map(x=>`<div class="settle">${x}</div>`).join(''):'<div class="settle">Ninguém deve nada</div>'}
- $('score').innerHTML=s;
- $('rebuys').innerHTML=ALL().map(i=>`<button data-act="rebuy" data-p="${i}">${esc(nm(i))}<small>+${fmt(S.cfg.buyin)}</small></button>`).join('');
- $('log').innerHTML=S.log.length?S.log.map(l=>`<div>#${l.n} · ${esc(l.msg)}</div>`).join(''):'<div class="note">Nenhuma mão ainda.</div>';
- $('ngb').textContent='Novo jogo (zerar tudo)';$('crb').textContent=S.cfg.closed?'Mesa fechada (fora da lista)':'Fechar esta mesa (tirar da lista)';UI.arm=0;
+ const m=me(),btw=between(),own=isOwner();
+ let x=`<h2>${esc(S.cfg.title||'Mesa')}</h2><div class="note">Código da mesa: <b>${esc(ROOM)}</b></div>`;
+ x+='<h3>Você</h3>';
+ if(m>=0){
+  x+=`<div class="g2"><label>Seu nome<input id="myname" maxlength="14" value="${esc(nm(m))}"></label><button class="full" data-act="rename" style="align-self:end">Trocar nome</button></div>`;
+  x+=`<div class="g2"><button class="full" data-act="rebuy" data-p="${m}">Recompra<small>+${fmt(S.cfg.buyin)}</small></button>`+
+   (S.p[m].away?'<button class="full ok" data-act="comeback">Voltar pra mesa</button>':`<button class="full" data-act="leave" ${btw?'':'disabled'}>Sair da mesa</button>`)+'</div>';
+  x+='<button class="full" data-act="unseat">Não sou eu (trocar de jogador)</button>';
+ }else x+='<button class="full ok" data-act="openjoin">Sentar na mesa</button>';
+ const mid=!btw;
+ x+='<h3>Placar e acerto</h3><div class="score">'+(N()?ALL().map(i=>{const v=S.p[i].stack-S.p[i].inv;return `<div><b>${esc(nm(i))}</b> — fichas ${fmt(S.p[i].stack)} · pôs ${fmt(S.p[i].inv)} · <span class="${v>0?'pos':v<0?'neg':''}">${sfmt(v)}</span></div>`}).join(''):'<div class="note">Ninguém sentou ainda.</div>');
+ if(mid)x+='<div class="note">Mão em andamento — o acerto fecha ao fim da mão.</div>';
+ else if(N()){const t=settle();x+=t.length?t.map(s=>`<div class="settle">${s}</div>`).join(''):'<div class="settle">Ninguém deve nada</div>'}
+ x+='</div>';
+ if(own){
+  x+=`<div class="own"><h3>⚙️ Configurações da mesa (só você vê)</h3>
+  <div class="g2"><label>Nome da mesa<input id="o_title" maxlength="30" value="${esc(S.cfg.title)}"></label><label>Máx. de jogadores<select id="o_max">${[2,3,4,5,6,7,8,9].map(k=>`<option ${k===S.cfg.max?'selected':''}>${k}</option>`).join('')}</select></label></div>
+  <div class="g3"><label>Buy-in (R$)<input id="o_bi" inputmode="decimal" value="${sh(S.cfg.buyin)}"></label><label>Small blind<input id="o_sb" inputmode="decimal" value="${sh(S.cfg.sb)}"></label><label>Big blind<input id="o_bb" inputmode="decimal" value="${sh(S.cfg.bb)}"></label></div>
+  <button class="ok full" data-act="savecfg">Salvar configurações</button>
+  <div class="note">Blinds novos valem a partir da próxima mão.</div>
+  <h3>Jogadores (ordem dos lugares)</h3>
+  ${N()?ALL().map(i=>`<div class="prow"><span>${esc(nm(i))}${S.p[i].away?' · saiu':''}</span><button data-act="up" data-p="${i}" ${i>0&&btw?'':'disabled'}>↑</button><button data-act="${S.p[i].away?'ownback':'kick'}" data-p="${i}" ${btw?'':'disabled'}>${S.p[i].away?'Voltar':'Tirar'}</button></div>`).join(''):'<div class="note">Ninguém sentou ainda.</div>'}
+  <div class="g2" style="margin-top:8px">${ALL().map(i=>`<button class="full" data-act="rebuy" data-p="${i}">${esc(nm(i))}<small>recompra +${fmt(S.cfg.buyin)}</small></button>`).join('')}</div>
+  <button class="danger full" data-act="reset" ${btw?'':'disabled'}>Zerar fichas (novo jogo)</button>
+  <button class="danger full" data-act="closeroom">${OPEN?'Fechar a mesa (tirar da lista)':'Reabrir a mesa na lista'}</button>
+  </div>`;
+ }
+ x+='<h3>Histórico</h3><div class="log">'+(S.log.length?S.log.map(l=>`<div>#${num(l.n)} · ${esc(l.msg)}</div>`).join(''):'<div class="note">Nada ainda.</div>')+'</div>';
+ x+='<h3>Mesas</h3><div class="g2"><button class="full" data-act="golobby">Mesas abertas</button><button class="full" data-act="gocreate">Criar nova mesa</button></div>';
+ x+='<button class="full" data-act="close">Fechar menu</button>';
+ const keep=document.activeElement&&document.activeElement.id&&$('menuin').contains(document.activeElement);
+ if(keep)return;
+ $('menuin').innerHTML=x;
 }
-function saveCfg(){
- const n=+$('np').value;
- push();
- const names=S.cfg.names.slice();for(let i=0;i<n;i++){const v=$('nm'+i)?.value.trim();if(v)names[i]=v}
- S.cfg.names=names;
- const bi=parse($('bi').value),sb=parse($('sbv').value),bb=parse($('bbv').value);
- if(bi)S.cfg.buyin=bi;if(sb)S.cfg.sb=sb;if(bb)S.cfg.bb=Math.max(bb,S.cfg.sb);
- if(n!==N()){S.cfg.n=n;S=fresh(S.cfg);hist=[];if(mySeat>=n)mySeat=-1}
- commit();fillMenu();
+function twoTap(b,key,txt){if(Date.now()-(UI.arm[key]||0)>3000){UI.arm[key]=Date.now();b.textContent=txt;return false}UI.arm[key]=0;return true}
+
+/* ---------- lobby / criar ---------- */
+async function loadLobby(){
+ if(!sb){$('rooms').innerHTML='<div class="empty">Não consegui carregar o app de conexão. Verifique a internet e recarregue.</div>';setSync('off','Sem conexão');return}
+ const since=new Date(Date.now()-60*60000).toISOString();
+ const {data,error}=await sb.from('mesas').select('id,nome,tem_senha,info,atualizada_em').eq('aberta',true).gt('atualizada_em',since).order('atualizada_em',{ascending:false}).limit(50);
+ if(error){setSync('off','Sem conexão — tentando de novo');return}
+ setSync('live','Ao vivo');
+ if(!data.length){$('rooms').innerHTML='<div class="empty">Nenhuma mesa aberta agora.<br>Crie uma e chame a galera.</div>';return}
+ $('rooms').innerHTML=data.map(r=>{const i=r.info||{};const m=Math.max(0,Math.round((Date.now()-Date.parse(r.atualizada_em))/60000));
+  return `<a class="room" href="#${esc(r.id)}"><div class="rn">${r.tem_senha?'🔒 ':''}${esc(r.nome)}</div><span class="go">Entrar ›</span><div class="ri">${num(i.jog)}/${num(i.max)} na mesa · buy-in ${fmt(num(i.buyin))}</div><div class="ri">Blinds ${sh(num(i.sb))} / ${sh(num(i.bb))} · mão #${num(i.mao)} · ${m<1?'ativa agora':'ativa há '+m+' min'}</div></a>`}).join('');
 }
-function newGame(b){
- if(Date.now()-UI.arm>3000){UI.arm=Date.now();b.textContent='Toque de novo para confirmar';return}
- S=fresh(S.cfg);hist=[];UI.sizer=null;UI.sel=[];commit();$('menu').classList.add('hidden');
+function openCreate(){
+ $('c_max').innerHTML=[2,3,4,5,6,7,8,9].map(k=>`<option ${k===6?'selected':''}>${k}</option>`).join('');
+ $('menu').classList.add('hidden');$('create').classList.remove('hidden');
+}
+async function createRoom(){
+ if(!sb){$('cmsg').textContent='Sem conexão com o servidor.';return}
+ const meName=$('c_me').value.trim().slice(0,14);
+ if(!meName){$('cmsg').textContent='Coloque o seu nome.';return}
+ const id='mesa-'+rid(3),tok=rid(12)+rid(12);
+ const sbv=parse($('c_sb').value)||50;
+ const cfg={title:($('c_title').value.trim()||'Mesa de poker').slice(0,30),max:+$('c_max').value||6,buyin:parse($('c_bi').value)||1500,sb:sbv,bb:Math.max(parse($('c_bb').value)||100,sbv)};
+ S=fresh(cfg);const pid=addPlayer(meName);S.p[0].owner=true;S.log=[{n:0,msg:`Mesa “${cfg.title}” criada por ${meName}`}];
+ $('cbtn').disabled=true;$('cmsg').textContent='Criando…';
+ const {data,error}=await sb.rpc('criar_mesa',{p_id:id,p_nome:cfg.title,p_senha:$('c_pw').value||null,p_token:tok,p_estado:S,p_info:info()});
+ if(error||data!==true){$('cbtn').disabled=false;$('cmsg').textContent='Não deu pra criar a mesa. Confira a internet e tente de novo.';return}
+ LS.set('fm_tok:'+id,tok);LS.set('fm_me:'+id,pid);LS.set('fm_ok:'+id,'1');
+ location.hash=id;
+}
+function goCode(){const v=$('codein').value.trim().toLowerCase().replace(/^.*#/,'').replace(/[^a-z0-9-]/g,'');if(v)location.hash=v}
+
+/* ---------- abrir mesa ---------- */
+async function openRoom(){
+ if(!sb){MISSING=true;LOADED=false;setSync('off','Sem conexão');render();return}
+ let row;
+ try{row=await load()}catch(e){setSync('off','Sem conexão — tentando de novo');setTimeout(openRoom,4000);return}
+ if(!row){MISSING=true;setSync('off','Mesa não encontrada');render();return}
+ if(row.tem_senha&&!unlocked()){$('pwin').value='';$('pw').classList.remove('hidden');openRoom.pending=row;setSync('live','Ao vivo');render();return}
+ startRoom(row);
+}
+function startRoom(row){
+ applyRow(row);LOADED=true;setSync('live','Ao vivo');render();
+ sb.channel('mesa-'+ROOM).on('postgres_changes',{event:'UPDATE',schema:'public',table:'mesas',filter:'id=eq.'+ROOM},pl=>{if(pl.new&&num(pl.new.rev)>rev&&!BUSY){applyRow(pl.new);render()}})
+  .subscribe(st=>{if(st==='SUBSCRIBED'){setSync('live','Ao vivo');refresh()}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')setSync('off','Reconectando…')});
+ setInterval(()=>{if(!BUSY)refresh()},8000);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()});
+ if(me()<0)setTimeout(openJoin,300);
+}
+async function checkPw(){
+ const {data,error}=await sb.rpc('entrar_mesa',{p_id:ROOM,p_senha:$('pwin').value});
+ if(!error&&data===true){LS.set('fm_ok:'+ROOM,'1');$('pw').classList.add('hidden');startRoom(openRoom.pending)}
+ else $('pwmsg').textContent=error?'Sem conexão, tenta de novo.':'Senha errada, tenta de novo.';
+}
+async function invite(){
+ const url=location.href.split('#')[0]+'#'+ROOM,text=`Bora jogar? Mesa “${S?S.cfg.title:''}”. Abre aqui e coloca teu nome: ${url}`;
+ try{if(navigator.share){await navigator.share({title:'Fichas da mesa',text});return}}catch(e){if(e&&e.name==='AbortError')return}
+ location.href='https://wa.me/?text='+encodeURIComponent(text);
 }
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
- const a=b.dataset.act,p=+b.dataset.p,v=b.dataset.v;
+ const a=b.dataset.act,p=+b.dataset.p,v=b.dataset.v,m=S?me():-1;
  switch(a){
-  case 'deal':startHand();break;
-  case 'fold':case 'check':case 'call':act(p,a);break;
-  case 'raise':if(canAct(p)){UI.sizer={p,to:lim(p).min};render()}break;
-  case 'szd':if(UI.sizer){UI.sizer.to=clampTo(p,UI.sizer.to+(+v)*UNIT);render()}break;
-  case 'szq':if(UI.sizer)quick(p,v);break;
+  case 'deal':mutate(()=>startHand());break;
+  case 'fold':case 'check':case 'call':mutate(()=>act(m,a));break;
+  case 'raise':if(S.h&&S.h.toAct===m){UI.sizer={p:m,to:lim(m).min};render()}break;
+  case 'szd':if(UI.sizer){UI.sizer.to=clampTo(UI.sizer.p,UI.sizer.to+(+v)*UNIT);render()}break;
+  case 'szq':if(UI.sizer)quick(v);break;
   case 'szx':UI.sizer=null;render();break;
-  case 'szok':if(UI.sizer)act(p,'raise',UI.sizer.to);break;
+  case 'szok':if(UI.sizer){const to=UI.sizer.to;mutate(()=>act(m,'raise',to))}break;
   case 'sel':UI.sel=UI.sel.includes(p)?UI.sel.filter(x=>x!==p):[...UI.sel,p];render();break;
-  case 'award':awardPot();break;
-  case 'undo':undo();break;
-  case 'menu':fillMenu();$('menu').classList.remove('hidden');break;
+  case 'award':{const sel=UI.sel.slice();UI.sel=[];mutate(()=>awardPot(sel));break}
+  case 'undo':if(S&&S.undo.length)mutate(()=>{const u=S.undo.pop();const o=JSON.parse(u);const cfg=S.cfg,undo=S.undo;S=Object.assign(o,{cfg,undo})},{undo:false});break;
+  case 'menu':if(S){fillMenu();$('menu').classList.remove('hidden')}break;
   case 'close':$('menu').classList.add('hidden');break;
-  case 'pickseat':openSeat();break;
   case 'invite':invite();break;
+  case 'openjoin':$('menu').classList.add('hidden');openJoin();break;
+  case 'dojoin':doJoin();break;
+  case 'reclaim':reclaim(p);break;
+  case 'watch':$('join').classList.add('hidden');break;
+  case 'unseat':LS.set('fm_me:'+ROOM,'');$('menu').classList.add('hidden');render();openJoin();break;
+  case 'rename':{const n=$('myname').value.trim().slice(0,14);if(n&&m>=0&&!S.p.some((x,i)=>i!==m&&x.name.toLowerCase()===n.toLowerCase()))mutate(()=>{log(`${S.p[m].name} agora é ${n}`);S.p[m].name=n});else toast('Nome vazio ou já usado');break}
+  case 'rebuy':if(p===m||isOwner())mutate(()=>{S.p[p].stack+=S.cfg.buyin;S.p[p].inv+=S.cfg.buyin;log(`${nm(p)} fez recompra (+${fmt(S.cfg.buyin)})`)});break;
+  case 'leave':if(between()&&m>=0)mutate(()=>{S.p[m].away=true;log(`${nm(m)} saiu da mesa`)});break;
+  case 'comeback':if(m>=0&&S.p.filter(x=>!x.away).length<S.cfg.max)mutate(()=>{S.p[m].away=false;log(`${nm(m)} voltou`)});else toast('A mesa está cheia');break;
+  case 'kick':if(isOwner()&&between()&&twoTap(b,'k'+p,'Confirmar?'))mutate(()=>{S.p[p].away=true;log(`${nm(p)} foi tirado da mesa`)});break;
+  case 'ownback':if(isOwner()&&between())mutate(()=>{S.p[p].away=false;log(`${nm(p)} voltou`)});break;
+  case 'up':if(isOwner()&&between()&&p>0)mutate(()=>{[S.p[p-1],S.p[p]]=[S.p[p],S.p[p-1]];if(S.h){S.h=null}if(S.dealer===p)S.dealer=p-1;else if(S.dealer===p-1)S.dealer=p});break;
+  case 'savecfg':if(isOwner()){const bi=parse($('o_bi').value),sv=parse($('o_sb').value),bv=parse($('o_bb').value),t=$('o_title').value.trim().slice(0,30),mx=+$('o_max').value;
+   mutate(()=>{const c=Object.assign({},S.cfg);if(t)c.title=t;if(mx)c.max=mx;if(bi)c.buyin=bi;if(sv)c.sb=sv;c.bb=Math.max(bv||c.bb,c.sb);S.cfg=c;log('Configurações da mesa alteradas')},{owner:true,undo:false});toast('Configurações salvas')}break;
+  case 'reset':if(isOwner()&&between()&&twoTap(b,'reset','Toque de novo para zerar'))mutate(()=>{S.p.forEach(x=>{x.stack=S.cfg.buyin;x.inv=S.cfg.buyin});S.h=null;S.hand=0;S.undo=[];log('Fichas zeradas: novo jogo')},{undo:false});break;
+  case 'closeroom':if(isOwner()&&twoTap(b,'close','Toque de novo para confirmar'))mutate(()=>{log(OPEN?'Mesa fechada pelo dono':'Mesa reaberta')},{owner:true,undo:false,aberta:!OPEN});break;
+  case 'golobby':location.hash='mesas';break;
   case 'gocreate':openCreate();break;
   case 'docreate':createRoom();break;
   case 'gocode':$('code').classList.remove('hidden');break;
   case 'docode':goCode();break;
-  case 'golobby':location.hash='mesas';break;
-  case 'closeroom':closeRoom(b);break;
   case 'pwok':checkPw();break;
   case 'closesheet':$(v).classList.add('hidden');break;
-  case 'seatpick':pickSeat(p);break;
-  case 'savecfg':saveCfg();break;
-  case 'rebuy':rebuy(p);break;
-  case 'newgame':newGame(b);break;
  }
  keepAwake();
 });
-$('np').addEventListener('change',e=>drawNames(+e.target.value));
-$('menu').addEventListener('click',e=>{if(e.target.id==='menu')$('menu').classList.add('hidden')});
+for(const id of ['menu','code','create'])$(id).addEventListener('click',e=>{if(e.target.id===id)$(id).classList.add('hidden')});
 document.addEventListener('gesturestart',e=>e.preventDefault());
-
 let lock=null;
 function keepAwake(){try{if(!lock&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{lock=l;l.addEventListener('release',()=>lock=null)}).catch(()=>{})}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
 
-if(ROUTE==='mesa'){loadLocal();render()}
-else{S=fresh();$('app').classList.add('hidden');$('lobby').classList.remove('hidden');renderLobby();if(ROUTE==='criar')openCreate()}
-connect();
+/* ---------- início ---------- */
+if(ROUTE==='mesa'){$('app').classList.remove('hidden');render();openRoom()}
+else{$('lobby').classList.remove('hidden');loadLobby();setInterval(loadLobby,10000);if(ROUTE==='criar')openCreate()}
 }
 </script>
 </body>
