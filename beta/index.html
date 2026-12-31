@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#0a3325">
 <title>Fichas da mesa (beta)</title>
 <script src="supabase.js"></script>
+<script src="qrcode.js"></script>
 <style>
 :root{color-scheme:dark;--felt:#0e4a35;--felt2:#0a3325;--gold:#f2c14e;--txt:#f4f1e8;--mut:rgba(244,241,232,.62);--red:#c8453b;--blue:#2f7ad9;--line:rgba(255,255,255,.13)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -89,7 +90,10 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:ce
 .pot{font-size:15px;color:var(--mut);margin-top:6px}.pot b{font-size:34px;color:var(--gold);font-variant-numeric:tabular-nums;margin-left:6px}
 .sub{font-size:12.5px;color:var(--mut)}
 .msg{font-size:15px;font-weight:600;margin-top:4px;min-height:20px}
-.invite{height:40px;font-size:14px;padding:0 16px;margin-top:8px;background:#1f8f4e}
+.invite{height:36px;font-size:13.5px;padding:0 14px;background:#1f8f4e}.qrb{background:rgba(255,255,255,.14)}
+.brow{display:flex;gap:8px;justify-content:center;margin-top:8px}
+.lvl{font-size:12.5px;font-weight:700;color:var(--gold);min-height:0;font-variant-numeric:tabular-nums}
+.lvl:empty{display:none}
 </style>
 <div id="app" class="hidden">
 <header>
@@ -98,15 +102,37 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:ce
  <div class="hbtns"><button class="cbtn" data-act="menu" aria-label="Menu do jogo">☰</button><button class="cbtn" data-act="prefs" aria-label="Configurações do jogador">⚙️</button></div>
 </header>
 <div class="board">
- <div class="streets" id="streets"></div>
- <div class="pot">Pote<b id="pot">R$ 0,00</b></div>
  <div class="sub" id="sub"></div>
- <div class="msg" id="msg"></div>
- <button class="invite" data-act="invite">📲 Chamar a galera (WhatsApp)</button>
+ <div class="lvl" id="lvl"></div>
+ <div class="brow"><button class="invite" data-act="invite">📲 Convidar</button><button class="invite qrb" data-act="qr">▦ QR da mesa</button></div>
 </div>
 
 <style>
-#list{display:flex;flex-direction:column;gap:7px;padding:4px 12px 12px;flex:1}
+#list{padding:2px 8px 10px;flex:1}
+.felt{position:relative;width:100%;max-width:520px;margin:0 auto;aspect-ratio:3/4;max-height:64vh}
+.oval{position:absolute;inset:10% 13%;border-radius:50%;background:radial-gradient(ellipse at 50% 40%,var(--felt0),var(--felt) 75%);box-shadow:inset 0 0 0 2px rgba(255,255,255,.08),inset 0 0 50px rgba(0,0,0,.4),0 0 0 9px #4a2f18,0 0 0 11px #22150b,0 16px 40px rgba(0,0,0,.55)}
+.ctr{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;width:54%}
+.ctr .streets{font-size:10px}
+.cpot{font-size:11.5px;color:var(--mut);margin-top:6px}.cpot b{display:block;font-size:26px;color:var(--gold);font-variant-numeric:tabular-nums;line-height:1.1}
+.feed{font-size:11.5px;color:var(--mut);line-height:1.35;margin-top:6px;min-height:31px}
+.feed div:last-child{color:var(--txt);font-weight:600}
+.cmsg{font-size:12.5px;font-weight:700;margin-top:4px}
+.seat{position:absolute;transform:translate(-50%,-50%);width:86px;text-align:center;z-index:2}
+.av{width:48px;height:48px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;color:#fff;border:3px solid rgba(255,255,255,.28);position:relative;box-shadow:0 4px 10px rgba(0,0,0,.4)}
+.seat.on .av{border-color:var(--gold);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(242,193,78,.5)}50%{box-shadow:0 0 0 9px rgba(242,193,78,.08)}}
+.seat.me .av{border-color:#7fb6ff}.seat.on.me .av{border-color:var(--gold)}
+.seat.f{opacity:.42}
+.plate{margin-top:3px;background:rgba(0,0,0,.55);border-radius:10px;padding:2px 4px;border:1px solid rgba(255,255,255,.08)}
+.sn{font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ss{font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--gold)}
+.dbtn{position:absolute;right:-7px;bottom:-5px;width:21px;height:21px;border-radius:50%;background:#fff;color:#111;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.blt{position:absolute;left:-9px;top:-7px;font-size:9.5px;font-weight:900;padding:1px 5px;border-radius:99px;background:#cfe3ff;color:#111}.blt.bb{background:var(--gold)}
+.sbadge{display:inline-block;font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:99px;background:rgba(255,255,255,.18);margin-top:2px}.sbadge.ai{background:var(--red)}.sbadge.you{background:#7fb6ff;color:#08203d}
+.bet{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:800;display:flex;align-items:center;gap:4px;background:rgba(0,0,0,.45);padding:2px 8px 2px 3px;border-radius:99px;white-space:nowrap;font-variant-numeric:tabular-nums;z-index:1}
+.bet i{width:14px;height:14px;border-radius:50%;background:var(--gold);border:2px dashed rgba(255,255,255,.8)}
+.bet.plain{padding:2px 8px}
+.emptyseat{position:absolute;left:50%;bottom:4%;transform:translateX(-50%)}
 .pr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 14px;border-radius:16px;background:rgba(0,0,0,.2);border:2px solid transparent;transition:border-color .2s,opacity .2s}
 .pr.on{border-color:rgba(242,193,78,.8);background:rgba(242,193,78,.1)}
 .pr.me{box-shadow:inset 4px 0 0 #7fb6ff}
@@ -136,7 +162,8 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:ce
 .szv button{height:48px;font-size:26px}
 .val{text-align:center;font-size:13px;color:var(--mut)}
 .val b{display:block;font-size:28px;color:var(--txt);font-variant-numeric:tabular-nums}
-.q{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.q{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.rz{width:100%;accent-color:var(--gold);height:32px}
 .q button{height:42px;font-size:14px;padding:0}
 .row2{display:grid;grid-template-columns:1fr 2fr;gap:8px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:8px}
@@ -164,6 +191,7 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:ce
 .score div,.log div{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.4}
 .settle{font-weight:700;color:var(--gold)}
 .log{max-height:220px;overflow:auto}
+.hand{border-bottom:1px solid var(--line);padding:8px 0;font-size:14px}.hand summary{cursor:pointer;font-weight:600}.hand div{color:var(--mut);padding:2px 0 2px 12px;font-size:13.5px}
 .prow{display:grid;grid-template-columns:minmax(0,1fr) 44px 92px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
 .prow button{height:42px;font-size:14px;padding:0}
 .own{border:1px solid rgba(217,179,255,.4);border-radius:16px;padding:4px 12px 12px;margin-top:14px}
@@ -192,6 +220,7 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:ce
  <div class="g2" style="margin-top:12px"><label>Nome da mesa<input id="c_title" maxlength="30" placeholder="Poker do sítio"></label><label>Seu nome<input id="c_me" maxlength="14" placeholder="Marcos"></label></div>
  <div class="g2"><label>Máx. de jogadores<select id="c_max"></select></label><label>Senha (opcional)<input id="c_pw" maxlength="30" placeholder="Vazio = aberta" autocomplete="off" autocapitalize="none"></label></div>
  <div class="g3"><label>Buy-in (R$)<input id="c_bi" inputmode="decimal" value="15,00"></label><label>Small blind<input id="c_sb" inputmode="decimal" value="0,50"></label><label>Big blind<input id="c_bb" inputmode="decimal" value="1,00"></label></div>
+ <label>Subir blinds (dobram a cada)<select id="c_blind"><option value="0">Não subir</option><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option></select></label>
  <button class="ok full" data-act="docreate" id="cbtn">Criar e entrar</button>
  <div class="note" id="cmsg">O buy-in só pode ser escolhido agora: depois de criada a mesa ele não muda, e toda recompra tem o mesmo valor. Só o celular que criar a mesa consegue mudar as outras configurações.</div>
  <button class="full" data-act="closesheet" data-v="create">Cancelar</button>
@@ -205,6 +234,13 @@ header{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:ce
 </div></div>
 
 <div id="menu" class="modal hidden"><div class="sheet" id="menuin"></div></div>
+<div id="res" class="modal hidden"><div class="sheet" id="resin"></div></div>
+<div id="qr" class="modal hidden"><div class="sheet" id="qrin"></div></div>
+<style>
+.rk{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font-size:16px}
+.rk:last-child{border-bottom:0}.md{font-size:22px;text-align:center}.rn2{font-weight:700}.rn2 small{display:block;font-weight:500;font-size:12px;color:var(--mut)}.rk b{font-size:17px}
+.qrbox{background:#fff;border-radius:18px;padding:14px;margin:12px auto;width:min(280px,80vw)}.qrbox svg{width:100%;height:auto;display:block}
+</style>
 
 <style>
 .temas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
@@ -267,7 +303,10 @@ const me=()=>{const id=myId();return id?S.p.findIndex(x=>x.id===id):-1};
 function nextIdx(i,f){const n=N();for(let k=1;k<=n;k++){const j=(((i+k)%n)+n)%n;if(f(j))return j}return -1}
 const between=()=>!S.h||S.h.street===5;
 function fresh(cfg){return{cfg,p:[],dealer:0,hand:0,log:[],h:null,undo:[]}}
-function info(){return{tipo:S.cfg.tipo||'ficticio',jog:S.p.filter(x=>!x.away).length,com_fichas:ALL().filter(has).length,max:S.cfg.max,buyin:S.cfg.buyin,sb:S.cfg.sb,bb:S.cfg.bb,mao:S.hand}}
+const LV=()=>S.lv||0;
+const SBv=()=>Math.max(UNIT,Math.round(S.cfg.sb*2**LV()/UNIT)*UNIT);
+const BBv=()=>Math.max(SBv(),Math.round(S.cfg.bb*2**LV()/UNIT)*UNIT);
+function info(){return{tipo:S.cfg.tipo||'ficticio',jog:S.p.filter(x=>!x.away).length,com_fichas:ALL().filter(has).length,max:S.cfg.max,buyin:S.cfg.buyin,sb:SBv(),bb:BBv(),mao:S.hand}}
 
 /* ---------- banco ---------- */
 async function load(){
@@ -309,17 +348,19 @@ async function mutate(fn,opts={}){
 /* ---------- avisos ---------- */
 let shownId=null,shownWin=null,shownTurn=null;
 function showAlert(cls,t1,t2,ms){const el=$('alert');el.className=cls;$('a1').innerHTML=t1;$('a2').innerHTML=t2||'';clearTimeout(showAlert.t);showAlert.t=setTimeout(()=>el.classList.add('hidden'),ms||4000)}
-function seen(){shownId=S&&S.last?S.last.id:null;shownWin=S&&S.lastWin?S.lastWin.id:null;shownTurn=turnKey()}
+function seen(){UI.shownLvl=S&&S.lastLvl?S.lastLvl.id:null;shownId=S&&S.last?S.last.id:null;shownWin=S&&S.lastWin?S.lastWin.id:null;shownTurn=turnKey()}
 const turnKey=()=>S&&S.h&&S.h.street<4&&S.h.toAct===me()&&me()>=0?S.hand+':'+S.h.street+':'+(S.last?S.last.id:''):null;
 function announce(fromMe){
  if(!S)return;
  const m=me(),L=S.last,W=S.lastWin,tk=turnKey();
  let out=null;
+ const LL=S.lastLvl;
+ if(LL&&LL.id!==UI.shownLvl){UI.shownLvl=LL.id;if(!out){out=['raise',`⏫ Blinds subiram`,`Agora ${fmt(num(LL.sb))} / ${fmt(num(LL.bb))} · nível ${num(LL.lv)+1}`]}}
  if(W&&W.id!==shownWin){shownWin=W.id;out=['win','🏆 '+rm(W.msg),'Fim da mão']}
  else if(L&&L.id!==shownId){
   shownId=L.id;
   const who=esc(nm(L.who)),STN=['Pré-flop','Flop','Turn','River'];
-  if(L.kind==='deal'){if(!fromMe)out=['',`🃏 Mão #${num(L.hand)} começou`,`SB ${esc(nm(L.sb))} · BB ${esc(nm(L.bb))}`]}
+  if(L.kind==='deal'){if(!fromMe&&!out)out=['',`🃏 Mão #${num(L.hand)} começou`,`SB ${esc(nm(L.sb))} · BB ${esc(nm(L.bb))}`]}
   else if(L.who!==m){
    const pot=`Pote: ${fmt(num(L.pot))}`+(L.newStreet?` · vem o <b>${STN[L.street]}</b>`:'');
    if(L.allin){out=['allin',`🔥 ${who} foi ALL-IN`,`Total na rodada: ${fmt(num(L.to))} · ${pot}`]}
@@ -336,6 +377,7 @@ function announce(fromMe){
   const line=call>0?`Para continuar: pagar ${fmt(call)}`:'Você pode passar ou apostar';
   if(out){out[0]=out[0]||'you';out[2]=(out[2]?out[2]+'<br>':'')+`<span class="you2">É SUA VEZ · ${line}</span>`}
   else out=['you','👉 É SUA VEZ',line];
+  try{navigator.vibrate&&navigator.vibrate([60,40,60])}catch(e){}
  }else if(!tk)shownTurn=null;
  if(out)showAlert(out[0],out[1],out[2],out[0]==='you'||String(out[2]).includes('SUA VEZ')?5000:3500);
 }
@@ -344,17 +386,24 @@ function announce(fromMe){
 function put(i,a){S.p[i].stack-=a;S.h.bet[i]+=a;S.h.com[i]+=a}
 const inPlay=i=>S.h.inH[i]&&!S.h.fold[i];
 function startHand(){
- const live=ALL().filter(has);if(live.length<2)return false;
+ const live=ALL().filter(has);if(live.length<2||S.ended)return false;
+ levelUp();
  if(S.dealer>=N()||S.hand>0||!has(S.dealer))S.dealer=nextIdx(Math.min(S.dealer,N()-1),has);
  S.hand++;
  const d=S.dealer,n=N();let sb_,bb;
  if(live.length===2){sb_=d;bb=nextIdx(d,has)}else{sb_=nextIdx(d,has);bb=nextIdx(sb_,has)}
  const z=()=>Array(n).fill(0),f=()=>Array(n).fill(false);
- const h=S.h={street:0,bet:z(),com:z(),inH:ALL().map(has),fold:f(),cur:0,minR:S.cfg.bb,acted:f(),toAct:-1,sb:sb_,bb,start:S.p.map(x=>x.stack),msg:'',res:z(),pots:null,pi:0,won:z()};
- put(sb_,Math.min(S.cfg.sb,S.p[sb_].stack));put(bb,Math.min(S.cfg.bb,S.p[bb].stack));
+ const h=S.h={feed:[`Mão #${S.hand} · SB ${nm(sb_)} · BB ${nm(bb)}`],street:0,bet:z(),com:z(),inH:ALL().map(has),fold:f(),cur:0,minR:BBv(),acted:f(),toAct:-1,sb:sb_,bb,start:S.p.map(x=>x.stack),msg:'',res:z(),pots:null,pi:0,won:z()};
+ put(sb_,Math.min(SBv(),S.p[sb_].stack));put(bb,Math.min(BBv(),S.p[bb].stack));
  h.cur=Math.max(...h.bet);UI.sel=[];
  next(live.length===2?sb_:nextIdx(bb,i=>h.inH[i]));
  S.last={id:rid(4),kind:'deal',hand:S.hand,sb:sb_,bb};
+}
+function levelUp(){
+ const m=num(S.cfg.blindMin);if(m<=0)return;
+ if(!S.lvAt){S.lvAt=Date.now();S.lv=0;return}
+ const lv=Math.floor((Date.now()-S.lvAt)/(m*60000));
+ if(lv>LV()){S.lv=lv;log(`Blinds subiram para ${tok(SBv())} / ${tok(BBv())}`);S.lastLvl={id:rid(4),sb:SBv(),bb:BBv(),lv}}
 }
 function needs(i){
  const h=S.h;if(!inPlay(i)||S.p[i].stack===0)return false;
@@ -371,7 +420,7 @@ function next(start){
 function endRound(){
  const h=S.h,b=[...h.bet].sort((x,y)=>y-x),top=h.bet.indexOf(b[0]),ex=b[0]-(b[1]||0);
  if(ex>0){S.p[top].stack+=ex;h.bet[top]-=ex;h.com[top]-=ex}
- h.bet=h.bet.map(()=>0);h.cur=0;h.minR=S.cfg.bb;h.acted=h.acted.map(()=>false);
+ h.bet=h.bet.map(()=>0);h.cur=0;h.minR=BBv();h.acted=h.acted.map(()=>false);
  const withChips=ALL().filter(i=>inPlay(i)&&S.p[i].stack>0).length;
  if(h.street>=3||withChips<=1){h.runout=h.street<3;h.street=4;h.toAct=-1;buildPots();return}
  h.street++;next(nextIdx(S.dealer,inPlay));
@@ -397,12 +446,14 @@ function give(pot,ws){
 function finishShow(){const h=S.h;finish(ALL().filter(i=>h.won[i]>0).map(i=>`${nm(i)} levou ${tok(h.won[i])}`).join(' · '))}
 function finish(msg){
  const h=S.h;h.street=5;h.toAct=-1;h.msg=msg;S.lastWin={id:rid(4),msg};h.res=ALL().map(i=>S.p[i].stack-h.start[i]);
+ if(h.feed){h.feed.push('🏆 '+msg);S.hands=[{n:S.hand,feed:h.feed.slice(-30)},...(S.hands||[])].slice(0,12)}
+ ALL().forEach(i=>{if(h.won[i]>0)S.p[i].wins=(S.p[i].wins||0)+1});
  log(msg);
  ALL().forEach(i=>{if(h.inH[i]&&S.p[i].stack<=0)log(`${nm(i)} quebrou`)});
  const live=ALL().filter(has);if(live.length===1&&N()>1)log(`👑 ${nm(live[0])} é o rei da mesa!`);
 }
 function log(msg){S.log.unshift({n:S.hand,msg});if(S.log.length>80)S.log.length=80}
-function lim(i){const h=S.h,max=h.bet[i]+S.p[i].stack,base=h.cur===0?S.cfg.bb:h.cur+h.minR;return{min:Math.min(base,max),max,can:max>h.cur&&ALL().some(j=>j!==i&&inPlay(j)&&S.p[j].stack>0)}}
+function lim(i){const h=S.h,max=h.bet[i]+S.p[i].stack,base=h.cur===0?BBv():h.cur+h.minR;return{min:Math.min(base,max),max,can:max>h.cur&&ALL().some(j=>j!==i&&inPlay(j)&&S.p[j].stack>0)}}
 function clampTo(i,x){const z=lim(i);return Math.max(z.min,Math.min(z.max,Math.round(x/UNIT)*UNIT))}
 function act(p,type,to){
  const h=S.h;if(!h||h.toAct!==p||h.street>3||me()!==p)return false;
@@ -415,7 +466,10 @@ function act(p,type,to){
  let kind=type;
  if(type==='raise')kind=cur0===0?'bet':'raise';
  const L={id:rid(4),who:p,kind,amt:h.bet[p]-before,to:h.bet[p],allin:type!=='fold'&&type!=='check'&&S.p[p].stack===0,hand:S.hand};
+ const dsc={fold:'desistiu',check:'passou',call:`pagou ${tok(L.amt)}`,bet:`apostou ${tok(L.to)}`,raise:`aumentou para ${tok(L.to)}`}[kind];
+ h.feed.push(`${nm(p)} ${dsc}${L.allin?' (all-in)':''}`);
  next((p+1)%N());
+ if(S.h.street!==st0&&S.h.street<4)S.h.feed.push(`— ${STREETS[S.h.street]} —`);
  L.pot=S.h.street===5?0:sum(S.h.com);L.street=S.h.street;L.newStreet=S.h.street!==st0&&S.h.street<4;
  S.last=L;
 }
@@ -431,30 +485,42 @@ function addPlayer(name){
 }
 
 /* ---------- tela da mesa ---------- */
-function rowHTML(i){
- const h=S.h,live=h&&h.street<5,inh=live&&h.inH[i],pl=S.p[i];
- let tags='';
- if(me()===i)tags+='<span class="tag you">você</span>';
- if(S.dealer===i&&(live||has(i))&&S.hand>0)tags+='<span class="tag">D</span>';
- if(live&&h.sb===i)tags+='<span class="tag sb">SB</span>';
- if(live&&h.bb===i)tags+='<span class="tag bb">BB</span>';
- let ln='';
- if(pl.away)ln='<span class="st">Saiu</span>';
- else if(!has(i)&&!inh)ln='<span class="st">Sem fichas</span>';
- else if(live&&!inh)ln='<span class="st">Próxima mão</span>';
- else if(inh&&h.fold[i])ln='<span class="st">Desistiu</span>';
- else if(inh){if(h.bet[i]>0)ln=`<i></i>${fmt(h.bet[i])}`;if(pl.stack===0)ln+='<span class="st ai">ALL-IN</span>'}
- const v=pl.stack-pl.inv;
- const sa=live?(inh?`Na mão: ${fmt(h.com[i])}`:''):(h&&h.street===5&&h.res[i]?`<span class="${h.res[i]>0?'pos':'neg'}">Última mão ${sfmt(h.res[i])}</span> · `:'')+`<span class="${v>0?'pos':v<0?'neg':''}">Saldo ${sfmt(v)}</span>`;
+const hue=t=>{let h=0;for(const c of String(t))h=(h*31+c.charCodeAt(0))%360;return h};
+const ini=t=>String(t).trim().split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase()||'?';
+function seatHTML(i,x,y,bx,by){
+ const h=S.h,live=h&&h.street<5,inh=live&&h.inH[i],pl=S.p[i],m=me();
+ let badge='';
+ if(pl.away)badge='<span class="sbadge">fora</span>';
+ else if(!has(i)&&!inh)badge='<span class="sbadge">sem fichas</span>';
+ else if(live&&!inh)badge='<span class="sbadge">próxima</span>';
+ else if(inh&&h.fold[i])badge='<span class="sbadge">desistiu</span>';
+ else if(inh&&pl.stack===0)badge='<span class="sbadge ai">ALL-IN</span>';
+ else if(m===i)badge='<span class="sbadge you">você</span>';
+ const d=S.dealer===i&&S.hand>0&&(live||has(i))?'<span class="dbtn">D</span>':'';
+ const bl=live&&h.sb===i?'<span class="blt">SB</span>':live&&h.bb===i?'<span class="blt bb">BB</span>':'';
  const dim=pl.away||(!has(i)&&!inh)||(inh&&h.fold[i]);
- return `<div class="pr ${h&&h.toAct===i?'on':''} ${dim?'f':''} ${me()===i?'me':''}"><div><div class="pn"><b>${esc(nm(i))}</b>${tags}</div><div class="sa">${sa}</div></div><div class="pm"><div class="stk">${fmt(pl.stack)}</div><div class="ln">${ln}</div></div></div>`;
+ const bet=inh&&h.bet[i]>0?`<div class="bet ${PREF.valor==='fichas'?'plain':''}" style="left:${bx}%;top:${by}%">${PREF.valor==='fichas'?'':'<i></i>'}${fmt(h.bet[i])}</div>`:'';
+ return bet+`<div class="seat ${h&&h.toAct===i?'on':''} ${dim?'f':''} ${m===i?'me':''}" style="left:${x}%;top:${y}%"><div class="av" style="background:hsl(${hue(pl.name)},50%,38%)">${esc(ini(pl.name))}${d}${bl}</div><div class="plate"><div class="sn">${esc(nm(i))}</div><div class="ss">${fmt(pl.stack)}</div></div>${badge}</div>`;
+}
+function tableHTML(){
+ const h=S.h,live=h&&h.street<5,n=N(),m=me(),base=m>=0?m:0,alive=ALL().filter(has);
+ let seats='';
+ for(let k=0;k<n;k++){
+  const i=(base+k)%n,a=(90+k*360/n)*Math.PI/180;
+  seats+=seatHTML(i,50+43*Math.cos(a),50+43*Math.sin(a),50+25*Math.cos(a),50+26*Math.sin(a));
+ }
+ const pot=!live?0:h.street===4?sum(h.pots.slice(h.pi).map(p=>p.amt)):sum(h.com);
+ const feed=h&&h.feed?h.feed.slice(-2).map(t=>`<div>${rm(t)}</div>`).join(''):'';
+ const msg=!h?`Buy-in ${fmt(S.cfg.buyin)} · blinds ${sh(SBv())}/${sh(BBv())}`:h.street===5?(alive.length===1&&n>1?`👑 ${esc(nm(alive[0]))} é o rei da mesa!`:''):h.street===4?'Showdown':`Vez de ${esc(nm(h.toAct))}`;
+ return `<div class="felt"><div class="oval"></div><div class="ctr"><div class="streets">${STREETS.map((t,k)=>`<span class="${h&&h.street===k?'on':''}">${t}</span>`).join('')}</div><div class="cpot">Pote<b>${fmt(pot)}</b></div><div class="feed">${feed}</div><div class="cmsg">${msg}</div></div>${seats}</div>`;
 }
 function controls(i){
  const h=S.h;
  if(UI.sizer&&UI.sizer.p===i){
   return `<div class="sizer">
-  <div class="szv"><button data-act="szd" data-v="-1">−</button><div class="val">${h.cur===0?'Apostar':'Aumentar para'}<b>${fmt(UI.sizer.to)}</b></div><button data-act="szd" data-v="1">+</button></div>
-  <div class="q">${[['min','Mín'],['1','+1'],['5','+5'],['half','½ pote'],['pot','Pote'],['max','All-in']].map(([v,l])=>`<button data-act="szq" data-v="${v}">${l}</button>`).join('')}</div>
+  <div class="szv"><button data-act="szd" data-v="-1">−</button><div class="val">${h.cur===0?'Apostar':'Aumentar para'}<b id="szval">${fmt(UI.sizer.to)}</b></div><button data-act="szd" data-v="1">+</button></div>
+  <input type="range" id="rz" class="rz" min="${lim(i).min}" max="${lim(i).max}" step="50" value="${UI.sizer.to}" aria-label="Valor da aposta">
+  <div class="q">${[['min','Mín'],['half','½ pote'],['34','¾ pote'],['pot','Pote'],['max','All-in']].map(([v,l])=>`<button data-act="szq" data-v="${v}">${l}</button>`).join('')}</div>
   <div class="row2"><button data-act="szx">Cancelar</button><button class="ok" data-act="szok">Confirmar</button></div></div>`;
  }
  const call=Math.min(h.cur-h.bet[i],S.p[i].stack),z=lim(i);
@@ -466,6 +532,7 @@ function controls(i){
 function dockHTML(){
  const h=S.h,m=me(),alive=ALL().filter(has);
  const head=m>=0?`<div class="dh">Você é <b>${esc(nm(m))}</b> · ${fmt(S.p[m].stack)}</div>`:`<div class="dh">Você está só assistindo</div>`;
+ if(S.ended&&between())return `<div class="dh">🏁 <b>Noite encerrada</b></div><div class="stack2"><button class="ok wide" data-act="results">Ver resultado da noite</button>${isOwner()?'<button data-act="reopen">Continuar jogando</button>':''}</div>`;
  if(m<0&&between())return head+'<button class="ok wide" data-act="openjoin">Sentar na mesa</button>';
  if(between()){
   const btns=[];
@@ -490,13 +557,10 @@ function render(){
  if(!LOADED||!S){$('list').innerHTML=`<div class="empty">${MISSING?'Mesa não encontrada.<br><a href="#mesas">Ver mesas abertas</a>':'Carregando mesa…'}</div>`;$('dock').innerHTML='';return}
  $('ttl').textContent='🧪 '+(S.cfg.title||'Mesa');
  if(!OPEN)$('ttl').textContent+=' (fechada)';
- const h=S.h,live=h&&h.street<5;
- $('streets').innerHTML=STREETS.map((s,k)=>`<span class="${h&&h.street===k?'on':''}">${s}</span>`).join('');
- $('pot').innerHTML=fmt(!live?0:h.street===4?sum(h.pots.slice(h.pi).map(p=>p.amt)):sum(h.com));
- $('sub').textContent=`Mão #${S.hand} · Blinds ${sh(S.cfg.sb)} / ${sh(S.cfg.bb)} · ${S.p.filter(x=>!x.away).length}/${S.cfg.max} na mesa`;
- const alive=ALL().filter(has);
- $('msg').innerHTML=!h?`Buy-in ${fmt(S.cfg.buyin)} cada · ficha mín. ${fmt(50)}`:h.street===5?(alive.length===1&&N()>1?`👑 ${esc(nm(alive[0]))} é o rei da mesa!`:rm(h.msg)):h.street===4?'Showdown':`Vez de ${esc(nm(h.toAct))}`;
- $('list').innerHTML=N()?ALL().map(rowHTML).join(''):'<div class="empty">Ninguém sentou ainda.</div>';
+ $('sub').textContent=`Mão #${S.hand} · Blinds ${sh(SBv())} / ${sh(BBv())} · ${S.p.filter(x=>!x.away).length}/${S.cfg.max} na mesa`;
+ tickLvl();
+ $('list').innerHTML=N()?tableHTML():'<div class="empty">Ninguém sentou ainda. Toque em ▦ QR da mesa pra galera entrar.</div>';
+ if(S.ended&&S.ended.at!==UI.seenEnd){UI.seenEnd=S.ended.at;openResults()}
  $('dock').innerHTML=dockHTML();
  if(!$('menu').classList.contains('hidden'))fillMenu();
  if(!$('prefs').classList.contains('hidden'))fillPrefs();
@@ -504,8 +568,52 @@ function render(){
 function quick(v){
  const p=UI.sizer.p,h=S.h,z=lim(p),pt=sum(h.com),call=h.cur-h.bet[p];let to=UI.sizer.to;
  if(v==='min')to=z.min;else if(v==='max')to=z.max;else if(v==='1')to+=100;else if(v==='5')to+=500;
- else if(v==='pot')to=h.cur+pt+call;else if(v==='half')to=h.cur+(pt+call)/2;
+ else if(v==='pot')to=h.cur+pt+call;else if(v==='half')to=h.cur+(pt+call)/2;else if(v==='34')to=h.cur+(pt+call)*.75;
  UI.sizer.to=clampTo(p,to);render();
+}
+
+/* ---------- nível de blinds, resultado, QR ---------- */
+const BLINDOPTS=[[0,'Não subir'],[10,'10 min'],[15,'15 min'],[20,'20 min'],[30,'30 min']];
+function tickLvl(){
+ const el=$('lvl');if(!el||!S)return;
+ const m=num(S.cfg.blindMin);
+ if(m<=0){el.textContent='';return}
+ if(!S.lvAt){el.textContent=`⏱ Blinds dobram a cada ${m} min (começa na 1ª mão)`;return}
+ const per=m*60000,el2=Date.now()-S.lvAt,left=per-el2%per,mm=Math.floor(left/60000),ss=Math.floor(left%60000/1000);
+ const due=Math.floor(el2/per)>LV();
+ el.textContent=due?`⏫ Nível ${LV()+2} na próxima mão`:`⏱ Nível ${LV()+1} · sobe em ${mm}:${String(ss).padStart(2,'0')}`;
+}
+setInterval(tickLvl,1000);
+function openResults(){
+ const rows=ALL().map(i=>({i,v:S.p[i].stack-S.p[i].inv,b:Math.max(1,Math.round(S.p[i].inv/S.cfg.buyin)),w:S.p[i].wins||0})).sort((a,b)=>b.v-a.v);
+ const med=['🥇','🥈','🥉'];
+ const t=settle();
+ $('resin').innerHTML=`<div class="shd"><div><div class="kicker">🏁 FIM DE JOGO</div><h2>Resultado da noite</h2></div><button class="x" data-act="closesheet" data-v="res" aria-label="Fechar">✕</button></div>
+ <div class="note">${esc(S.cfg.title||'Mesa')} · ${num(S.hand)} mãos jogadas</div>
+ <div class="card">${rows.map((r,k)=>`<div class="rk"><span class="md">${med[k]||(k+1)+'º'}</span><span class="rn2">${esc(nm(r.i))}<small>${r.b} buy-in${r.b>1?'s':''} · ${r.w} mão${r.w===1?'':'s'} ganha${r.w===1?'':'s'}</small></span><b class="${r.v>0?'pos':r.v<0?'neg':''}">${sfmt(r.v)}</b></div>`).join('')}</div>
+ <div class="card"><h3>Acerto</h3>${t.length?t.map(x=>`<div class="settle">${x}</div>`).join(''):'<div class="settle">Ninguém deve nada</div>'}</div>
+ <button class="ok full" data-act="shareres">📲 Compartilhar resultado</button>
+ <button class="full" data-act="closesheet" data-v="res">Fechar</button>`;
+ $('res').classList.remove('hidden');
+}
+function resultText(){
+ const rows=ALL().map(i=>({i,v:S.p[i].stack-S.p[i].inv})).sort((a,b)=>b.v-a.v);
+ const f=c=>(c>0?'+':c<0?'-':'')+fmtB(Math.abs(c));
+ const tr=[];{const b=rows.map(r=>({i:r.i,v:r.v}));const cr=b.filter(x=>x.v>0).sort((a,c)=>c.v-a.v),db=b.filter(x=>x.v<0).map(x=>({i:x.i,v:-x.v})).sort((a,c)=>c.v-a.v);let ci=0,di=0;while(ci<cr.length&&di<db.length){const a=Math.min(cr[ci].v,db[di].v);tr.push(`${nm(db[di].i)} paga ${fmtB(a)} para ${nm(cr[ci].i)}`);cr[ci].v-=a;db[di].v-=a;if(!cr[ci].v)ci++;if(!db[di].v)di++}}
+ return `🏁 Resultado — ${S.cfg.title||'Mesa'}\n${rows.map((r,k)=>`${['🥇','🥈','🥉'][k]||(k+1)+'º'} ${nm(r.i)}: ${f(r.v)}`).join('\n')}${tr.length?'\n\nAcerto:\n'+tr.join('\n'):''}`;
+}
+async function shareResult(){
+ const text=resultText();
+ try{if(navigator.share){await navigator.share({text});return}}catch(e){if(e&&e.name==='AbortError')return}
+ location.href='https://wa.me/?text='+encodeURIComponent(text);
+}
+function openQR(){
+ const url=location.href.split('#')[0]+'#'+ROOM;let svg='';
+ try{const q=qrcode(0,'M');q.addData(url);q.make();svg=q.createSvgTag(7,2)}catch(e){svg='<div class="note">Não consegui gerar o QR.</div>'}
+ $('qrin').innerHTML=`<div class="shd"><div><div class="kicker">▦ ENTRAR NA MESA</div><h2>${esc(S?S.cfg.title:'Mesa')}</h2></div><button class="x" data-act="closesheet" data-v="qr" aria-label="Fechar">✕</button></div>
+ <div class="qrbox">${svg}</div><div class="note" style="text-align:center">Aponte a câmera do celular pro QR. Código: <b>${esc(ROOM)}</b></div>
+ <button class="ok full" data-act="invite">📲 Mandar o link no WhatsApp</button>`;
+ $('qr').classList.remove('hidden');
 }
 
 /* ---------- entrar / sentar ---------- */
@@ -540,7 +648,7 @@ function settle(){
 }
 function fillMenu(){
  const m=me(),btw=between(),own=isOwner();
- let x=`<div class="shd"><div><div class="kicker">☰ MENU DO JOGO</div><h2>${esc(S.cfg.title||'Mesa')}</h2></div><button class="x" data-act="close" aria-label="Fechar">✕</button></div><div class="note">Código da mesa: <b>${esc(ROOM)}</b> · buy-in ${fmt(S.cfg.buyin)} · blinds ${sh(S.cfg.sb)}/${sh(S.cfg.bb)}</div>`;
+ let x=`<div class="shd"><div><div class="kicker">☰ MENU DO JOGO</div><h2>${esc(S.cfg.title||'Mesa')}</h2></div><button class="x" data-act="close" aria-label="Fechar">✕</button></div><div class="note">Código da mesa: <b>${esc(ROOM)}</b> · buy-in ${fmt(S.cfg.buyin)} · blinds ${sh(SBv())}/${sh(BBv())}${num(S.cfg.blindMin)>0?` · nível ${LV()+1}`:''}</div>`;
  const mid=!btw;
  x+='<div class="card"><h3>Placar e acerto</h3><div class="score">'+(N()?ALL().map(i=>{const v=S.p[i].stack-S.p[i].inv;return `<div><b>${esc(nm(i))}</b> — fichas ${fmt(S.p[i].stack)} · pôs ${fmt(S.p[i].inv)} · <span class="${v>0?'pos':v<0?'neg':''}">${sfmt(v)}</span></div>`}).join(''):'<div class="note">Ninguém sentou ainda.</div>');
  if(mid)x+='<div class="note">Mão em andamento — o acerto fecha ao fim da mão.</div>';
@@ -551,16 +659,19 @@ function fillMenu(){
   <div class="g2"><label>Nome da mesa<input id="o_title" maxlength="30" value="${esc(S.cfg.title)}"></label><label>Máx. de jogadores<select id="o_max">${[2,3,4,5,6,7,8,9].map(k=>`<option ${k===S.cfg.max?'selected':''}>${k}</option>`).join('')}</select></label></div>
   <div class="note">Buy-in da mesa: <b>${fmt(S.cfg.buyin)}</b> (definido na criação, não muda). Toda recompra tem esse mesmo valor.</div>
   <div class="g2"><label>Small blind<input id="o_sb" inputmode="decimal" value="${sh(S.cfg.sb)}"></label><label>Big blind<input id="o_bb" inputmode="decimal" value="${sh(S.cfg.bb)}"></label></div>
+  <label>Subir blinds (dobram a cada)<select id="o_blind">${BLINDOPTS.map(([v,l])=>`<option value="${v}" ${num(S.cfg.blindMin)===v?'selected':''}>${l}</option>`).join('')}</select></label>
   <button class="ok full" data-act="savecfg">Salvar configurações</button>
   <div class="note">Blinds novos valem a partir da próxima mão.</div>
   <h3>Jogadores (ordem dos lugares)</h3>
   ${N()?ALL().map(i=>`<div class="prow"><span>${esc(nm(i))}${S.p[i].away?' · saiu':''}</span><button data-act="up" data-p="${i}" ${i>0&&btw?'':'disabled'}>↑</button><button data-act="${S.p[i].away?'ownback':'kick'}" data-p="${i}" ${btw?'':'disabled'}>${S.p[i].away?'Voltar':'Tirar'}</button></div>`).join(''):'<div class="note">Ninguém sentou ainda.</div>'}
   <div class="g2" style="margin-top:8px">${ALL().map(i=>`<button class="full" data-act="rebuy" data-p="${i}">${esc(nm(i))}<small>recompra +${fmt(S.cfg.buyin)}</small></button>`).join('')}</div>
+  <button class="ok full" data-act="endnight" ${btw&&!S.ended?'':'disabled'}>🏁 Encerrar a noite (mostrar resultado)</button>
   <button class="danger full" data-act="reset" ${btw?'':'disabled'}>Zerar fichas (novo jogo)</button>
   <button class="danger full" data-act="closeroom">${OPEN?'Fechar a mesa (tirar da lista)':'Reabrir a mesa na lista'}</button>
   </div>`;
  }
- x+='<div class="card"><h3>Histórico</h3><div class="log">'+(S.log.length?S.log.map(l=>`<div>#${num(l.n)} · ${rm(l.msg)}</div>`).join(''):'<div class="note">Nada ainda.</div>')+'</div></div>';
+ x+='<div class="card"><h3>Mãos recentes</h3>'+((S.hands||[]).length?S.hands.map(hd=>`<details class="hand"><summary>Mão #${num(hd.n)} · ${rm(String(hd.feed[hd.feed.length-1]||'').replace('🏆 ',''))}</summary>${hd.feed.map(t=>`<div>${rm(t)}</div>`).join('')}</details>`).join(''):'<div class="note">As mãos aparecem aqui quando terminam.</div>')+'</div>';
+ x+='<div class="card"><h3>Histórico da mesa</h3><div class="log">'+(S.log.length?S.log.map(l=>`<div>#${num(l.n)} · ${rm(l.msg)}</div>`).join(''):'<div class="note">Nada ainda.</div>')+'</div></div>';
  x+='<div class="card"><h3>Mesas</h3><div class="g2"><button class="full" data-act="golobby">Mesas abertas</button><button class="full" data-act="gocreate">Criar nova mesa</button></div></div>';
  const keep=document.activeElement&&document.activeElement.id&&$('menuin').contains(document.activeElement);
  if(keep)return;
@@ -620,7 +731,7 @@ async function createRoom(){
  if(!meName){$('cmsg').textContent='Coloque o seu nome.';return}
  const id='mesa-'+rid(3),tok=rid(12)+rid(12);
  const sbv=parse($('c_sb').value)||50;
- const cfg={tipo:UI.tipo||'ficticio',title:($('c_title').value.trim()||'Mesa de poker').slice(0,30),max:+$('c_max').value||6,buyin:parse($('c_bi').value)||1500,sb:sbv,bb:Math.max(parse($('c_bb').value)||100,sbv)};
+ const cfg={blindMin:num($('c_blind').value),tipo:UI.tipo||'ficticio',title:($('c_title').value.trim()||'Mesa de poker').slice(0,30),max:+$('c_max').value||6,buyin:parse($('c_bi').value)||1500,sb:sbv,bb:Math.max(parse($('c_bb').value)||100,sbv)};
  S=fresh(cfg);const pid=addPlayer(meName);S.p[0].owner=true;S.log=[{n:0,msg:`Mesa “${cfg.title}” criada por ${meName}`}];
  $('cbtn').disabled=true;$('cmsg').textContent='Criando…';
  const {data,error}=await sb.rpc('criar_mesa_beta',{p_id:id,p_nome:cfg.title,p_senha:$('c_pw').value||null,p_token:tok,p_estado:S,p_info:info()});
@@ -663,7 +774,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
  const a=b.dataset.act,p=+b.dataset.p,v=b.dataset.v,m=S?me():-1;
  switch(a){
-  case 'deal':mutate(()=>startHand());break;
+  case 'deal':if(S.ended)openResults();else mutate(()=>startHand());break;
   case 'fold':case 'check':case 'call':mutate(()=>act(m,a));break;
   case 'raise':if(S.h&&S.h.toAct===m){UI.sizer={p:m,to:lim(m).min};render()}break;
   case 'szd':if(UI.sizer){UI.sizer.to=clampTo(UI.sizer.p,UI.sizer.to+(+v)*UNIT);render()}break;
@@ -676,6 +787,11 @@ document.addEventListener('click',e=>{
   case 'menu':if(S){fillMenu();$('menu').classList.remove('hidden')}break;
   case 'close':$('menu').classList.add('hidden');break;
   case 'invite':invite();break;
+  case 'qr':openQR();break;
+  case 'results':openResults();break;
+  case 'shareres':shareResult();break;
+  case 'endnight':if(isOwner()&&between()&&twoTap(b,'end','Toque de novo pra encerrar'))mutate(()=>{S.ended={at:Date.now()};log('🏁 Noite encerrada')},{undo:false});break;
+  case 'reopen':if(isOwner())mutate(()=>{S.ended=null;log('Jogo retomado')},{undo:false});break;
   case 'prefs':openPrefs();break;
   case 'tema':setPref('tema',v);break;
   case 'valor':setPref('valor',v);break;
@@ -693,7 +809,7 @@ document.addEventListener('click',e=>{
   case 'ownback':if(isOwner()&&between())mutate(()=>{S.p[p].away=false;log(`${nm(p)} voltou`)});break;
   case 'up':if(isOwner()&&between()&&p>0)mutate(()=>{[S.p[p-1],S.p[p]]=[S.p[p],S.p[p-1]];if(S.h){S.h=null}if(S.dealer===p)S.dealer=p-1;else if(S.dealer===p-1)S.dealer=p});break;
   case 'savecfg':if(isOwner()){const sv=parse($('o_sb').value),bv=parse($('o_bb').value),t=$('o_title').value.trim().slice(0,30),mx=+$('o_max').value;
-   mutate(()=>{const c=Object.assign({},S.cfg);if(t)c.title=t;if(mx)c.max=mx;if(sv)c.sb=sv;c.bb=Math.max(bv||c.bb,c.sb);S.cfg=c;log('Configurações da mesa alteradas')},{owner:true,undo:false});toast('Configurações salvas')}break;
+   const bm=num($('o_blind').value);mutate(()=>{const c=Object.assign({},S.cfg);if(num(c.blindMin)!==bm){c.blindMin=bm;S.lvAt=0;S.lv=0}if(t)c.title=t;if(mx)c.max=mx;if(sv)c.sb=sv;c.bb=Math.max(bv||c.bb,c.sb);S.cfg=c;log('Configurações da mesa alteradas')},{owner:true,undo:false});toast('Configurações salvas')}break;
   case 'reset':if(isOwner()&&between()&&twoTap(b,'reset','Toque de novo para zerar'))mutate(()=>{S.p.forEach(x=>{x.stack=S.cfg.buyin;x.inv=S.cfg.buyin});S.h=null;S.hand=0;S.undo=[];log('Fichas zeradas: novo jogo')},{undo:false});break;
   case 'closeroom':if(isOwner()&&twoTap(b,'close','Toque de novo para confirmar'))mutate(()=>{log(OPEN?'Mesa fechada pelo dono':'Mesa reaberta')},{owner:true,undo:false,aberta:!OPEN});break;
   case 'golobby':location.hash='mesas';break;
@@ -707,8 +823,9 @@ document.addEventListener('click',e=>{
  }
  keepAwake();
 });
-for(const id of ['menu','code','create','prefs'])$(id).addEventListener('click',e=>{if(e.target.id===id)$(id).classList.add('hidden')});
+for(const id of ['menu','code','create','prefs','res','qr'])$(id).addEventListener('click',e=>{if(e.target.id===id)$(id).classList.add('hidden')});
 document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('input',e=>{if(e.target.id==='rz'&&UI.sizer){UI.sizer.to=clampTo(UI.sizer.p,+e.target.value);const v=$('szval');if(v)v.innerHTML=fmt(UI.sizer.to)}});
 let lock=null;
 function keepAwake(){try{if(!lock&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{lock=l;l.addEventListener('release',()=>lock=null)}).catch(()=>{})}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
